@@ -73,6 +73,21 @@ sudo MALEO_INSTALL_MODE=whmcs        bash infra/install/install.sh   # + WHMCS b
 sudo MALEO_INSTALL_MODE=enterprise   bash infra/install/install.sh   # dedicated/SSO/stealth
 ```
 
+### Run anywhere (Codespaces · Colab · Kaggle · VPS)
+
+```bash
+# GitHub Codespaces / Google Colab / Kaggle / non-root host (user-mode, no systemd):
+bash infra/install/user-install.sh
+
+# VPS (root, systemd, full production stack):
+sudo bash infra/install/install.sh
+```
+
+`user-install.sh` auto-detects the environment, builds, and runs the whole stack
+on the gateway port `3000` (panel at `/app/`). Codespaces auto-forwards ports;
+Colab/Kaggle expose `http://localhost:3000`. The installer delegates to it
+automatically when not run as root.
+
 ### Platform settings (Superadmin)
 
 `Ops → Platform Settings` (Superadmin only) controls the edge identity at runtime:
