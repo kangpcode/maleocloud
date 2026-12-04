@@ -20,11 +20,22 @@ log()  { printf '\033[1;34m[maleo]\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m[maleo]\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "run as root: sudo bash $0"
-command -v cargo >/dev/null 2>&1 || die "Rust/cargo missing. Install: curl -sSf https://sh.rustup.rs | sh"
 [[ -r /sys/fs/cgroup/cgroup.controllers ]] || die "cgroup v2 required (/sys/fs/cgroup/cgroup.controllers)"
 
-log "building maleod (release) from $REPO"
-cd "$REPO"
+# Install build toolchain + Rust if missing (Debian/Ubuntu).
+if ! command -v cargo >/dev/null 2>&1; then
+  log "installing build toolchain and Rust (rustup)"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq build-essential pkg-config libssl-dev curl ca-certificates >/dev/null
+  curl -sSf https://sh.rustup.rs | sh -s -- -y >/dev/null
+  # shellcheck disable=SC1090
+  . "$HOME/.cargo/env"
+fi
+command -v cargo >/dev/null 2>&1 || die "cargo still missing after install; open a new shell and retry"
+
+log "building maleod (release) from $REPO/crates"
+cd "$REPO/crates"
 cargo build --release -p maleod
 
 log "installing /usr/local/bin/maleod"
