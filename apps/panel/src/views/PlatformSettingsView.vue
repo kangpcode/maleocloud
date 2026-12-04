@@ -47,7 +47,9 @@ async function load(): Promise<void> {
   try {
     const data = await api<Settings>('/api/v1/system/settings')
     Object.assign(settings, data)
-    license.value = await api('/api/v1/system/license').catch(() => null)
+    license.value = await api<{ plan: string; status: string; provider: string; key: string; activatedAt: string; expiresAt: string }>(
+      '/api/v1/system/license',
+    ).catch(() => null)
     error.value = ''
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Unable to load settings'
