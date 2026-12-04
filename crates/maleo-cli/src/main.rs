@@ -43,7 +43,7 @@ enum Command {
     /// Upload a deployment (preview by default).
     Deploy {
         #[arg(long)]
-        project: String,
+        project: Option<String>,
         #[arg(long)]
         prod: bool,
         #[arg(long, default_value = ".")]
@@ -52,7 +52,17 @@ enum Command {
         message: Option<String>,
         #[arg(long, default_value_t = false)]
         follow: bool,
+        /// List what would be uploaded without sending anything.
+        #[arg(long, default_value_t = false)]
+        dry_run: bool,
     },
+    /// Run the project locally using maleo.json and .env.
+    Dev {
+        #[arg(long, default_value = ".")]
+        path: PathBuf,
+    },
+    /// Show the current login and project context.
+    Status,
     /// Stream a deployment build log.
     Logs {
         #[arg(long)]
@@ -241,6 +251,7 @@ fn init(path: &Path) -> Result<()> {
     let framework = maleo_buildpacks::detect(&files).map_err(|error| anyhow!(error.to_string()))?;
     let plan = maleo_buildpacks::plan(framework);
     let manifest = json!({
+        "project": "",
         "framework": framework,
         "label": framework.label(),
         "firstClass": framework.is_first_class(),
@@ -258,9 +269,38 @@ fn init(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn deploy(project: &str, prod: bool, path: &Path, message: Option<String>, follow: bool) -> Result<()> {
-    let client = Client::new(None)?;
+fn read_maleo(path: &Path) -> Value {
+    fs::read_to_string(path.join("maleo.json"))
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or(Value::Null)
+}
+
+fn deploy(
+    project: Option<String>,
+    prod: bool,
+    path: &Path,
+    message: Option<String>,
+    follow: bool,
+    dry_run: bool,
+) -> Result<()> {
+    let manifest = read_maleo(path);
+    let project = project
+        .or_else(|| manifest.get("project").and_then(Value::as_str).map(str::to_string))
+        .ok_or_else(|| anyhow!("--project <id> required (or set \"project\" in maleo.json)"))?;
+
     let files = collect(path)?;
+    let total_bytes: u64 = files.iter().map(|(_, bytes)| bytes.len() as u64).sum();
+
+    if dry_run {
+        println!("dry run: {} files, {total_bytes} bytes → project {project}", files.len());
+        for (relative, bytes) in &files {
+            println!("  {relative} ({})", bytes.len());
+        }
+        return Ok(());
+    }
+
+    let client = Client::new(None)?;
     let payload_files: Vec<Value> = files
         .iter()
         .map(|(relative, bytes)| {
@@ -274,7 +314,8 @@ fn deploy(project: &str, prod: bool, path: &Path, message: Option<String>, follo
         .collect();
 
     let environment = if prod { "production" } else { "preview" };
-    println!("uploading {} files to {} ({environment})", files.len(), project);
+    println!("uploading {} files ({total_bytes} bytes) to {project} ({environment})", files.len());
+    let started = Instant::now();
     let response = client.post(
         &format!("/api/v1/projects/{project}/deployments"),
         json!({
@@ -287,10 +328,70 @@ fn deploy(project: &str, prod: bool, path: &Path, message: Option<String>, follo
         .get("deployment")
         .ok_or_else(|| anyhow!("unexpected response: {response}"))?;
     let id = deployment.get("id").and_then(Value::as_str).unwrap_or_default();
-    println!("deployment {id} → {}", deployment.get("status").and_then(Value::as_str).unwrap_or("?"));
+    println!(
+        "deployment {id} → {} ({:?})",
+        deployment.get("status").and_then(Value::as_str).unwrap_or("?"),
+        started.elapsed()
+    );
 
     if follow {
         wait_for(&client, id)?;
+    } else {
+        println!("follow with: maleo logs --deployment {id} --follow");
+    }
+    Ok(())
+}
+
+fn dev(path: &Path) -> Result<()> {
+    const OK: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
+    let manifest = read_maleo(path);
+    let start = manifest
+        .pointer("/runtime/start")
+        .and_then(Value::as_str)
+        .unwrap_or("npm start");
+    if let Ok(raw) = fs::read_to_string(path.join(".env")) {
+        for line in raw.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if let Some((key, value)) = line.split_once('=') {
+                let key = key.trim();
+                if !key.is_empty() && key.chars().all(|c| OK.contains(c)) {
+                    std::env::set_var(key, value.trim());
+                }
+            }
+        }
+    }
+    println!("running: {start}");
+    let status = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(start)
+        .current_dir(path)
+        .status()
+        .context("spawn dev command")?;
+    if !status.success() {
+        bail!("dev command failed");
+    }
+    Ok(())
+}
+
+fn status() -> Result<()> {
+    let stored = load_config();
+    println!("api:     {}", if stored.api.is_empty() { "(default)".into() } else { stored.api });
+    println!("email:   {}", stored.email.unwrap_or_else(|| "(not logged in)".into()));
+    let manifest = read_maleo(Path::new("."));
+    if !manifest.is_null() {
+        if let Some(project) = manifest.get("project").and_then(Value::as_str) {
+            println!("project: {project}");
+        }
+        if let Some(framework) = manifest
+            .pointer("/framework")
+            .and_then(Value::as_str)
+            .or_else(|| manifest.pointer("/label").and_then(Value::as_str))
+        {
+            println!("framework: {framework}");
+        }
     }
     Ok(())
 }
@@ -426,9 +527,11 @@ fn main() -> Result<()> {
     match cli.command {
         Command::Login { token } => login(token),
         Command::Init { path } => init(&path),
-        Command::Deploy { project, prod, path, message, follow } => {
-            deploy(&project, prod, &path, message, follow)
+        Command::Deploy { project, prod, path, message, follow, dry_run } => {
+            deploy(project, prod, &path, message, follow, dry_run)
         }
+        Command::Dev { path } => dev(&path),
+        Command::Status => status(),
         Command::Logs { deployment, follow } => logs(&deployment, follow),
         Command::Env { project, environment, push } => env(&project, environment, push),
         Command::Rollback { project, deployment } => rollback(&project, &deployment),
