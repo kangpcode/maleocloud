@@ -187,9 +187,19 @@ if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='maleoclou
   echo "$db_password" > "$MALEO_ETC/postgres.password"
   chmod 0600 "$MALEO_ETC/postgres.password"
 fi
-if [[ -f "$MALEO_HOME/core-api/src/db/migrations/001_init.sql" && -f "$MALEO_ETC/postgres.password" ]]; then
+schema_sql=""
+if [[ -n "${repo:-}" && -f "$repo/infra/postgres/001_schema.sql" ]]; then
+  schema_sql="$repo/infra/postgres/001_schema.sql"
+elif [[ -f "$(dirname "${BASH_SOURCE[0]:-$0}")/../postgres/001_schema.sql" ]]; then
+  schema_sql="$(dirname "${BASH_SOURCE[0]:-$0}")/../postgres/001_schema.sql"
+fi
+if [[ -z "$schema_sql" ]]; then
+  curl -fsSL "https://raw.githubusercontent.com/kangpcode/maleocloud/main/infra/postgres/001_schema.sql" \
+    -o "$tmp/001_schema.sql" 2>/dev/null && schema_sql="$tmp/001_schema.sql" || true
+fi
+if [[ -f "$MALEO_HOME/core-api/src/db/migrations/001_init.sql" && -f "$MALEO_ETC/postgres.password" && -n "$schema_sql" ]]; then
   PGPASSWORD="$(cat "$MALEO_ETC/postgres.password")" psql -h 127.0.0.1 -U maleocloud -d maleocloud \
-    -v ON_ERROR_STOP=1 -q -f "$(dirname "$0")/../postgres/001_schema.sql" || warn "schema already applied or unavailable"
+    -v ON_ERROR_STOP=1 -q -f "$schema_sql" || warn "schema already applied or unavailable"
 fi
 
 if [[ "$KEEP_ENV" -eq 0 ]]; then
@@ -230,13 +240,24 @@ fi
 
 log "installing Gungnirfile baseline"
 if [[ ! -f "$MALEO_ETC/Gungnirfile" ]]; then
+  gungnir_template=""
+  if [[ -n "${repo:-}" && -f "$repo/infra/gungnir/Gungnirfile.template" ]]; then
+    gungnir_template="$repo/infra/gungnir/Gungnirfile.template"
+  elif [[ -f "$(dirname "${BASH_SOURCE[0]:-$0}")/../gungnir/Gungnirfile.template" ]]; then
+    gungnir_template="$(dirname "${BASH_SOURCE[0]:-$0}")/../gungnir/Gungnirfile.template"
+  fi
+  if [[ -z "$gungnir_template" ]]; then
+    curl -fsSL "https://raw.githubusercontent.com/kangpcode/maleocloud/main/infra/gungnir/Gungnirfile.template" \
+      -o "$tmp/Gungnirfile.template" 2>/dev/null && gungnir_template="$tmp/Gungnirfile.template" || true
+  fi
+  [[ -n "$gungnir_template" ]] || die "Gungnirfile template not found (clone the repo or check network)"
   sed -e "s|\${MALEO_REGION}|${MALEO_REGION}|g" \
       -e "s|\${ACME_EMAIL}|${MALEO_ACME_EMAIL}|g" \
       -e "s|\${TREE_HASH}|pending|g" \
       -e "s|panel\.maleocloud\.id|${MALEO_PANEL_DOMAIN}|g" \
       -e "s|api\.maleocloud\.id|${MALEO_API_DOMAIN}|g" \
       -e "s|maleocloud\.id|${MALEO_DOMAIN}|g" \
-      "$(dirname "$0")/../gungnir/Gungnirfile.template" > "$MALEO_ETC/Gungnirfile"
+      "$gungnir_template" > "$MALEO_ETC/Gungnirfile"
   chown root:"$MALEO_USER" "$MALEO_ETC/Gungnirfile"
   chmod 0640 "$MALEO_ETC/Gungnirfile"
 fi
