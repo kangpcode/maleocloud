@@ -18,6 +18,7 @@ import {
 } from '../lib/artifacts.ts'
 import { detectFramework, detectionSummary } from '../lib/framework-detect.ts'
 import { writeGungnirfile } from '../lib/gungnirfile.ts'
+import { maleodStatus, maleodCall } from '../lib/maleod.ts'
 import { env } from '../env.ts'
 import { projectForOrg } from './projects.routes.ts'
 
@@ -162,9 +163,37 @@ export function registerDeploymentRoutes(app: FastifyInstance): void {
         id,
         `no index.html at the artifact root — a native build is required for framework "${detection.framework}"`,
       )
-      writeBuildLog(id, 'build runner unavailable: maleod is not reachable on this control-plane host')
-      status = 'failed'
-      notes.push('maleod_required')
+      const daemon = await maleodStatus()
+      if (daemon.connected) {
+        try {
+          const plan = await maleodCall<{ command?: string }>('plan.build', { framework: detection.framework })
+          writeBuildLog(id, `maleod build plan: ${plan?.command ?? detection.buildCommand ?? 'n/a'}`)
+          await maleodCall('unit.start', {
+            unit: id,
+            command: detection.buildCommand ?? 'npm start',
+            args: [],
+            port: 3000,
+            env: [],
+            workdir: treeDir(tree.treeHash),
+          })
+          writeBuildLog(id, `maleod started unit ${id}`)
+          const probe = await probePreview(id)
+          writeBuildLog(id, `health probe GET /preview/${id}/ -> ${probe.status} in ${probe.latencyMs}ms ${probe.ok ? 'OK' : 'FAILED'}`)
+          if (!probe.ok) {
+            status = 'failed'
+            notes.push('health_probe_failed')
+          }
+        } catch (error) {
+          writeBuildLog(id, `maleod build failed: ${error instanceof Error ? error.message : String(error)}`)
+          status = 'failed'
+          notes.push('maleod_build_failed')
+        }
+      } else {
+        writeBuildLog(id, 'build runner unavailable: maleod is not reachable on this control-plane host')
+        writeBuildLog(id, 'connect it with: sudo bash infra/install/connect-maleod.sh')
+        status = 'queued'
+        notes.push('maleod_required')
+      }
     } else {
       writeBuildLog(id, `static entry resolved: ${entryIndex}`)
       const probe = await probePreview(id)
