@@ -23,6 +23,8 @@ import { registerCommunityRoutes } from './modules/community.routes.ts'
 import { registerTeamRoutes } from './modules/team.routes.ts'
 import { registerOpsRoutes } from './modules/ops.routes.ts'
 import { registerSystemRoutes } from './modules/system.routes.ts'
+import { registerPlatformRoutes } from './modules/platform.routes.ts'
+import { registerMailRoutes } from './modules/mail.routes.ts'
 import { AppError } from './lib/errors.ts'
 import { recordHttpRequest, startMetrics, stopMetrics } from './lib/metrics.ts'
 import { drainOutbox } from './lib/events.ts'
@@ -211,6 +213,8 @@ registerBillingRoutes(app)
 registerCommunityRoutes(app)
 registerTeamRoutes(app)
 registerOpsRoutes(app)
+registerPlatformRoutes(app)
+registerMailRoutes(app)
 
 startMetrics()
 await drainOutbox()
