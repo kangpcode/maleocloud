@@ -14,6 +14,8 @@
   "scripts": {
     "build:types": "npm run build -w @maleo/shared-types",
     "build": "npm run build:types && npm run build -w @maleo/panel && npm run build -w @maleo/portal",
+    "dev": "concurrently -n api,panel,portal,gateway -c blue,green,yellow,cyan \"npm:dev:api\" \"npm:dev:panel\" \"npm:dev:portal\" \"npm:dev:gateway\"",
+    "dev:all": "npm run dev",
     "dev:api": "npm run dev -w @maleo/core-api",
     "dev:panel": "npm run dev -w @maleo/panel",
     "dev:portal": "npm run dev -w @maleo/portal",
@@ -25,6 +27,7 @@
     "seed:demo": "tsx --env-file-if-exists=.env apps/core-api/scripts/seed-demo.ts"
   },
   "devDependencies": {
+    "concurrently": "^9.1.0",
     "tsx": "^4.19.2"
   }
 }
