@@ -20,7 +20,7 @@ import { newId } from '../lib/ids.ts'
 import { audit } from '../lib/audit.ts'
 import { emit } from '../lib/events.ts'
 import { hostHistory, sampleHost } from '../lib/metrics.ts'
-import { maleodStatus } from '../lib/maleod.ts'
+import { maleodStatus, maleodCall } from '../lib/maleod.ts'
 import { env } from '../env.ts'
 
 function requireOps(app: FastifyInstance): void {
@@ -186,6 +186,32 @@ export function registerOpsRoutes(app: FastifyInstance): void {
             : null,
       })),
       maleod: await maleodStatus(),
+    }
+  })
+
+  /* ---------------------------------------------------------------------- */
+  /* Nodes & runtime daemon management                                      */
+  /* ---------------------------------------------------------------------- */
+
+  app.get('/api/v1/ops/daemon', async (request) => {
+    const context = authenticate(request)
+    requirePermission(context, 'ops:read')
+    const daemon = await maleodStatus()
+    let units: unknown[] = []
+    if (daemon.connected) {
+      try {
+        units = (await maleodCall<unknown[]>('unit.list')) ?? []
+      } catch {
+        units = []
+      }
+    }
+    const nodes = all<Record<string, unknown>>('SELECT * FROM hosting_nodes ORDER BY name')
+    return {
+      daemon,
+      units,
+      nodes,
+      nodeCount: nodes.length,
+      onlineNodes: nodes.filter((node) => node.status === 'online').length,
     }
   })
 
@@ -647,6 +673,22 @@ export function registerOpsRoutes(app: FastifyInstance): void {
     run('UPDATE ops_shift_attendances SET check_out_at = ? WHERE id = ?', nowIso(), attendance.id)
     run("UPDATE ops_shift_schedules SET status = 'completed' WHERE id = ?", payload.scheduleId)
     audit({ actorId: context.user.id, action: 'ops.shift.check_out', targetId: payload.scheduleId, ip: request.ip })
+    return { ok: true }
+  })
+
+  app.delete('/api/v1/ops/shifts/:scheduleId', async (request) => {
+    const context = authenticate(request)
+    assertCsrf(request, context)
+    requirePermission(context, 'ops:write')
+    const { scheduleId } = request.params as { scheduleId: string }
+    const schedule = one<{ id: string }>('SELECT id FROM ops_shift_schedules WHERE id = ?', scheduleId)
+    if (!schedule) throw notFound('Shift')
+    tx(() => {
+      run('DELETE FROM ops_shift_attendances WHERE schedule_id = ?', scheduleId)
+      run('DELETE FROM ops_shift_handovers WHERE schedule_id = ?', scheduleId)
+      run('DELETE FROM ops_shift_schedules WHERE id = ?', scheduleId)
+    })
+    audit({ actorId: context.user.id, action: 'ops.shift.delete', targetId: scheduleId, ip: request.ip })
     return { ok: true }
   })
 

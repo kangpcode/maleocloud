@@ -545,6 +545,22 @@ export function registerBillingRoutes(app: FastifyInstance): void {
     return { ok: true }
   })
 
+  app.get('/api/v1/billing/invoices', async (request) => {
+    const context = authenticate(request)
+    requirePermission(context, 'ops:finance')
+    const rows = all<Record<string, unknown>>(
+      `SELECT i.id, i.number, i.status, i.amount_idr, i.unique_code, i.created_at,
+              s.plan_code, o.name AS org_name, u.email AS user_email
+         FROM billing_invoices i
+         JOIN billing_subscriptions s ON s.id = i.subscription_id
+         JOIN identity_orgs o ON o.id = s.org_id
+         JOIN identity_users u ON u.id = o.owner_id
+        ORDER BY i.created_at DESC
+        LIMIT 100`,
+    )
+    return { invoices: rows }
+  })
+
   app.get('/api/v1/billing/revenue', async (request) => {
     const context = authenticate(request)
     requirePermission(context, 'ops:finance')

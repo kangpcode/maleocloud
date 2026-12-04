@@ -133,6 +133,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Executive Overview', subtitle: 'Revenue, nodes, queues and the active shift', internal: true },
   },
   {
+    path: '/ops/nodes',
+    name: 'ops-nodes',
+    component: () => import('./views/OpsNodesView.vue'),
+    meta: { title: 'Nodes & Daemon', subtitle: 'Node fleet and the maleod runtime daemon', internal: true, permission: 'ops:read' },
+  },
+  {
     path: '/ops/tasks',
     name: 'ops-tasks',
     component: () => import('./views/OpsTasksView.vue'),
