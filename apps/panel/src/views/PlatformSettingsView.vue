@@ -130,6 +130,9 @@ useRefresh(load)
         <MField label="Default project domain" for-id="project-domain" hint="Base domain for automatic project subdomains, e.g. my-app.maleo.app">
           <input id="project-domain" v-model="settings.projectDomain" class="input mono" placeholder="maleo.app" />
         </MField>
+        <MField label="Server IP (custom domains)" for-id="server-ip" hint="Leave blank to auto-detect. Users point A records here.">
+          <input id="server-ip" v-model="settings.serverIp" class="input mono" placeholder="auto-detect (e.g. 203.0.113.10)" />
+        </MField>
         <MField label="Region" for-id="region" hint="Edge region code, e.g. id-bdg-1">
           <input id="region" v-model="settings.region" class="input mono" placeholder="id-bdg-1" />
         </MField>

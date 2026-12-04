@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-label="MaleoCloud for VS Code">
+  <defs>
+    <linearGradient id="canvas" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#071329" />
+      <stop offset="0.55" stop-color="#0B2350" />
+      <stop offset="1" stop-color="#0F295C" />
+    </linearGradient>
+    <radialGradient id="blueGlow" cx="0.16" cy="0.08" r="0.7">
+      <stop offset="0" stop-color="#1D4ED8" stop-opacity="0.65" />
+      <stop offset="1" stop-color="#1D4ED8" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="goldGlow" cx="0.9" cy="0.12" r="0.55">
+      <stop offset="0" stop-color="#F59E0B" stop-opacity="0.42" />
+      <stop offset="1" stop-color="#F59E0B" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B5ED7" />
+      <stop offset="1" stop-color="#0F295C" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FACC15" />
+      <stop offset="1" stop-color="#F59E0B" />
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.14" />
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.05" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#canvas)" />
+  <rect width="1280" height="640" fill="url(#blueGlow)" />
+  <rect width="1280" height="640" fill="url(#goldGlow)" />
+
+  <!-- Glass command-centre panel -->
+  <g opacity="0.95">
+    <rect x="716" y="132" width="452" height="376" rx="26" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2" />
+    <rect x="752" y="176" width="120" height="16" rx="8" fill="#FFFFFF" fill-opacity="0.55" />
+    <rect x="752" y="208" width="252" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.22" />
+    <g fill="#FFFFFF" fill-opacity="0.1" stroke="#FFFFFF" stroke-opacity="0.12">
+      <rect x="752" y="248" width="380" height="52" rx="12" />
+      <rect x="752" y="312" width="380" height="52" rx="12" />
+      <rect x="752" y="376" width="380" height="52" rx="12" />
+    </g>
+    <g>
+      <circle cx="778" cy="274" r="9" fill="url(#gold)" />
+      <circle cx="778" cy="338" r="9" fill="#10B981" />
+      <circle cx="778" cy="402" r="9" fill="#FFFFFF" fill-opacity="0.4" />
+    </g>
+    <g fill="#FFFFFF" fill-opacity="0.62">
+      <rect x="802" y="266" width="188" height="14" rx="7" />
+      <rect x="802" y="330" width="146" height="14" rx="7" />
+      <rect x="802" y="394" width="212" height="14" rx="7" />
+    </g>
+    <rect x="752" y="444" width="128" height="34" rx="10" fill="#0B5ED7" />
+    <rect x="766" y="456" width="100" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.85" />
+  </g>
+
+  <!-- Brand mark -->
+  <g transform="translate(96 118)">
+    <rect width="92" height="92" rx="22" fill="url(#mark)" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="2" />
+    <path
+      d="M28 64c-6.8 0-12.2-5.3-12.2-11.9 0-6.2 4.8-11.3 11-11.9C29.3 34 36 29.4 43.2 29.4c8.2 0 15 6 15.9 14 5.3 1 9.3 5.6 9.3 11.2 0 6.7-4.8 9.4-10.7 9.4H28Z"
+      fill="#FFFFFF"
+      fill-opacity="0.95"
+    />
+    <path d="M38 41l9.4 7.9L38 56.8" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M55.6 31.8c3.3-3.4 8.2-4.5 12.4-2.7-1.7 4.2-5.3 7.3-9.8 8.3" fill="url(#gold)" />
+  </g>
+
+  <!-- Wordmark -->
+  <text x="96" y="300" font-family="'DejaVu Sans', 'Segoe UI', sans-serif" font-size="72" font-weight="700" fill="#FFFFFF" letter-spacing="-2">
+    MaleoCloud
+  </text>
+  <text x="96" y="356" font-family="'DejaVu Sans', 'Segoe UI', sans-serif" font-size="30" font-weight="400" fill="#BFD3F5">
+    Deploy from VS Code, Cursor and Windsurf
+  </text>
+
+  <!-- Feature chips -->
+  <g font-family="'DejaVu Sans', 'Segoe UI', sans-serif" font-size="20" font-weight="600">
+    <g>
+      <rect x="96" y="404" width="184" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.2" />
+      <text x="188" y="435" fill="#FFFFFF" text-anchor="middle">Device-flow sign-in</text>
+    </g>
+    <g>
+      <rect x="296" y="404" width="168" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.2" />
+      <text x="380" y="435" fill="#FFFFFF" text-anchor="middle">One-click deploy</text>
+    </g>
+    <g>
+      <rect x="480" y="404" width="176" height="48" rx="24" fill="#FACC15" fill-opacity="0.14" stroke="#FACC15" stroke-opacity="0.45" />
+      <text x="568" y="435" fill="#FDE68A" text-anchor="middle">Live build logs</text>
+    </g>
+  </g>
+
+  <text x="96" y="524" font-family="'DejaVu Sans', 'Segoe UI', sans-serif" font-size="19" fill="#8FA7CE">
+    RuFast · Papastro · Gungnir edge · zero-downtime cutover
+  </text>
+</svg>
