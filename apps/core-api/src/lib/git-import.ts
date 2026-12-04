@@ -43,10 +43,19 @@ export function normalizeRepo(input: string): NormalizedRepo | null {
     }
   }
   value = value.replace(/^git@([^:]+):/, '$1/').replace(/^\/+/, '').replace(/\.git$/i, '')
-  const match = value.match(/^([a-z0-9.-]+\.[a-z]{2,})\/(.+)$/i)
-  if (!match) return null
-  const host = match[1]!.toLowerCase()
-  const path = match[2]!.replace(/\/+/g, '/').replace(/^\/+|\/+$/g, '')
+  let host: string
+  let path: string
+  const withHost = value.match(/^([a-z0-9.-]+\.[a-z]{2,})\/(.+)$/i)
+  if (withHost) {
+    host = withHost[1]!.toLowerCase()
+    path = withHost[2]!
+  } else {
+    // Bare `owner/name` defaults to GitHub.
+    if (!/^[\w.-]+\/[\w.-]+(?:\/[\w.-]+)*$/.test(value)) return null
+    host = 'github.com'
+    path = value
+  }
+  path = path.replace(/\/+/g, '/').replace(/^\/+|\/+$/g, '')
   if (!ALLOWED_HOSTS.includes(host)) return null
   if (!/^[\w.-]+(?:\/[\w.-]+)+$/.test(path)) return null
   return { url: `https://${host}/${path}.git`, host, path }

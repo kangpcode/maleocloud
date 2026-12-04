@@ -261,8 +261,10 @@ useRefresh(load)
   min-width: 0;
 }
 @media (max-width: 760px) {
-  /* Two compact KPI tiles per row instead of four full-width cards. */
-  .grid.grid-4 {
+  /* Two compact tiles per row instead of four full-width stat cards and seven
+     stacked KPI tiles. */
+  .grid.grid-4,
+  .grid.grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
