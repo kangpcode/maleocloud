@@ -134,14 +134,22 @@ const visibleNodes = computed<FlatNode[]>(() => {
   if (term) {
     return files.value
       .filter((file) => file.path.toLowerCase().includes(term))
+      .sort((a, b) => a.path.localeCompare(b.path))
       .map((file) => ({
         node: { name: file.path, path: file.path, children: new Map<string, TreeNode>(), file },
         depth: 0,
       }))
   }
   const out: FlatNode[] = []
+  const sorted = (map: Map<string, TreeNode>): TreeNode[] =>
+    [...map.values()].sort((a, b) => {
+      const aFolder = a.children.size > 0
+      const bFolder = b.children.size > 0
+      if (aFolder !== bFolder) return aFolder ? -1 : 1
+      return a.name.localeCompare(b.name)
+    })
   const walk = (map: Map<string, TreeNode>, depth: number): void => {
-    for (const node of map.values()) {
+    for (const node of sorted(map)) {
       out.push({ node, depth })
       if (node.children.size && expanded.value.has(node.path)) walk(node.children, depth + 1)
     }
@@ -151,7 +159,7 @@ const visibleNodes = computed<FlatNode[]>(() => {
 })
 const filteredArtifact = computed(() => {
   const term = query.value.trim().toLowerCase()
-  const list = artifact.value?.files ?? []
+  const list = [...(artifact.value?.files ?? [])].sort((a, b) => a.path.localeCompare(b.path))
   return term ? list.filter((file) => file.path.toLowerCase().includes(term)) : list
 })
 
