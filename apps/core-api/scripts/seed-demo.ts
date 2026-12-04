@@ -234,7 +234,7 @@ async function main(): Promise<void> {
     name: 'Nusantara Landing',
     slug: 'nusantara-landing',
     framework: 'static',
-    repository: 'nusantara/landing',
+    repository: 'kangpcode/maleocloud',
     by: demo.id,
   })
 
