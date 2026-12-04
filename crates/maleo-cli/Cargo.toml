@@ -1,5 +1,5 @@
 [package]
-name = "maleo-cli"
+name = "maleo"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -16,5 +16,5 @@ anyhow = { workspace = true }
 clap = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
-maleo-buildpacks = { path = "../maleo-buildpacks" }
+maleo-buildpacks = { path = "../maleo-buildpacks", version = "0.2.0" }
 ureq = { version = "2", features = ["json"] }

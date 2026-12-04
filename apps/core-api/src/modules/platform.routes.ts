@@ -15,6 +15,7 @@ import { starterByCode, STARTERS } from '../lib/starters.ts'
 import { orgUsage, planForOrg, projectForOrg, type ProjectRow } from './projects.routes.ts'
 import { effectiveServerIp } from '../lib/public-ip.ts'
 import { maleodStatus, maleodCall } from '../lib/maleod.ts'
+import { fetchCatalog } from '../lib/catalog.ts'
 
 /* -------------------------------------------------------------------------- */
 /* Runtime catalog                                                            */
@@ -183,13 +184,23 @@ export function registerPlatformRoutes(app: FastifyInstance): void {
     )
     const workerCount = new Map(workers.map((row) => [row.project_id, row.total]))
 
+    const external = await fetchCatalog()
+    const known = new Set(RUNTIME_CATALOG.map((family) => family.language))
+    const mergedCatalog = [
+      ...RUNTIME_CATALOG,
+      ...external.families
+        .filter((family) => !known.has(family.language))
+        .map(({ source: _source, ...family }) => family),
+    ]
+
     return {
       projects: projects.map((project) => ({
         ...project,
         configured: Boolean(project.language),
         hasWorkers: (workerCount.get(project.id) ?? 0) > 0,
       })),
-      catalog: RUNTIME_CATALOG,
+      catalog: mergedCatalog,
+      catalogSource: external.source,
       plan: planForOrg(orgId),
       maleod: maleodState(),
     }

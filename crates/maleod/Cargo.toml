@@ -14,4 +14,4 @@ tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 tokio = { workspace = true }
 clap = { workspace = true }
-maleo-buildpacks = { path = "../maleo-buildpacks" }
+maleo-buildpacks = { path = "../maleo-buildpacks", version = "0.2.0" }

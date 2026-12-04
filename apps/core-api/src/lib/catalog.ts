@@ -64,19 +64,21 @@ export async function fetchCatalog(force = false): Promise<CatalogResult> {
       const items = await fetchFrom(url)
       if (!items.length) continue
       const families: CatalogFamily[] = items
-        .map((item) => {
+        .map((item): CatalogFamily | null => {
           const language = String(item.language ?? item.slug ?? item.name ?? item.id ?? '').toLowerCase()
           if (!language) return null
           const versions = toStringArray(item.versions ?? item.version)
+          const startCommand = (item.defaultStartCommand as string | undefined) ?? (item.start_command as string | undefined) ?? null
+          const port = Number(item.defaultPort ?? item.port ?? 0) || null
           return {
             language,
             label: String(item.label ?? item.name ?? language),
             versions: versions.length ? versions : ['latest'],
-            defaultStartCommand: (item.defaultStartCommand as string) ?? (item.start_command as string) ?? null,
-            defaultPort: Number(item.defaultPort ?? item.port ?? 0) || null,
+            defaultStartCommand: startCommand,
+            defaultPort: port,
             note: String(item.note ?? item.description ?? 'upstream catalog'),
             source: url,
-          } satisfies CatalogFamily
+          }
         })
         .filter((entry): entry is CatalogFamily => entry !== null)
       const result: CatalogResult = { source: url, families, count: families.length }
