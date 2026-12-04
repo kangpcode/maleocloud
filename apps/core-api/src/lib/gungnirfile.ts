@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { all } from '../db/index.ts'
 import { env } from '../env.ts'
+import { getSettings } from './settings.ts'
 
 export interface GunngirRouteRow {
   id: string

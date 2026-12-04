@@ -329,6 +329,39 @@ export const shiftSwapSchema = z.object({
   reason: z.string().trim().min(10).max(500),
 })
 
+export const platformSettingsSchema = z.object({
+  mainDomain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3)
+    .max(253)
+    .regex(/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/, 'Invalid main domain'),
+  panelDomain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3)
+    .max(253)
+    .regex(/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/, 'Invalid panel domain'),
+  apiDomain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3)
+    .max(253)
+    .regex(/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/, 'Invalid API domain'),
+  fallbackDomain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3)
+    .max(253)
+    .regex(/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/, 'Invalid fallback domain'),
+  region: z.string().trim().min(3).max(40),
+  acmeEmail: z.string().trim().email().max(254),
+})
+
 export const shiftSwapReviewSchema = z.object({
   decision: z.enum(['approve', 'reject']),
 })

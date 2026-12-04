@@ -633,3 +633,16 @@ CREATE TABLE IF NOT EXISTS hosting.project_files (
 CREATE INDEX IF NOT EXISTS idx_project_files_project ON hosting.project_files (project_id, path);
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_hosting_projects_repository ON hosting.projects(repository) WHERE repository IS NOT NULL;
+
+-- Platform settings (single row, Superadmin-controlled) ---------------------
+CREATE TABLE IF NOT EXISTS identity.platform_settings (
+  id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  main_domain TEXT NOT NULL DEFAULT 'maleocloud.id',
+  panel_domain TEXT NOT NULL DEFAULT 'panel.maleocloud.id',
+  api_domain TEXT NOT NULL DEFAULT 'api.maleocloud.id',
+  fallback_domain TEXT NOT NULL DEFAULT 'fallback.maleocloud.id',
+  region TEXT NOT NULL DEFAULT 'id-bdg-1',
+  acme_email TEXT NOT NULL DEFAULT 'ops@maleocloud.id',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO identity.platform_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
