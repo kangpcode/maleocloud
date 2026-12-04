@@ -38,7 +38,7 @@ interface Payload {
   certificates: { id: string; hostname: string; issuer: string; status: string; issued_at: string | null; expires_at: string | null }[]
   plan: { name: string; max_domains: number }
   usage: { domains: number }
-  gives: { acme: string; nameservers: string[] }
+  gives: { acme: string; nameservers: string[]; serverIp?: string; serverIpSource?: string; instructions?: string }
 }
 
 const ui = useUi()
