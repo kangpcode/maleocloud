@@ -19,7 +19,7 @@ import { PLATFORM, FRAMEWORK_LABELS, SUPPORTED_FRAMEWORKS, platformSettingsSchem
 import { getSettings, updateSettings } from '../lib/settings.ts'
 import { maleodStatus } from '../lib/maleod.ts'
 import { gungnirVersion, GUNGNIR_VERSION } from '../lib/gungnir-version.ts'
-import { fetchCatalog } from '../lib/catalog.ts'
+import { fetchCatalog, fetchPortalMarketplace } from '../lib/catalog.ts'
 import { getLicense, activateLicense } from '../lib/license.ts'
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -153,6 +153,13 @@ export function registerSystemRoutes(app: FastifyInstance): void {
     requirePermission(context, 'ops:read')
     const query = request.query as { force?: string }
     return fetchCatalog(query.force === '1' || query.force === 'true')
+  })
+
+  app.get('/api/v1/system/marketplace', async (request) => {
+    const context = authenticate(request)
+    requirePermission(context, 'ops:read')
+    const query = request.query as { force?: string }
+    return fetchPortalMarketplace(query.force === '1' || query.force === 'true')
   })
 
   app.get('/api/v1/system/license', async (request) => {
