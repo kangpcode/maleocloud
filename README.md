@@ -55,6 +55,15 @@ npm run dev                   # ONE COMMAND: API + panel + portal + gateway toge
 
 Open `http://localhost:3000/` for the portal and `http://localhost:3000/app/` for the panel.
 
+### Production install (one command)
+
+```bash
+curl -sSL https://raw.githubusercontent.com/kangpcode/maleocloud/main/infra/install/install.sh | sudo bash
+```
+
+Installs Gungnir 0.3.0, maleod, the control plane, panel + portal, PostgreSQL and
+Redis, then enables the systemd units. Re-run to upgrade.
+
 ### Platform settings (Superadmin)
 
 `Ops → Platform Settings` (Superadmin only) controls the edge identity at runtime:

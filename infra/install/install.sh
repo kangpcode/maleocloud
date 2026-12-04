@@ -2,6 +2,8 @@
 # MaleoCloud native installer — Debian/Ubuntu bare metal.
 #
 #   curl -sSL https://get.maleocloud.id | sudo bash
+#   # or straight from GitHub (no release server needed):
+#   curl -sSL https://raw.githubusercontent.com/kangpcode/maleocloud/main/infra/install/install.sh | sudo bash
 #
 # Installs: Gungnir (edge), maleod (host daemon), core-api (control plane),
 # the built panel/portal assets, PostgreSQL, Redis, and systemd units.
