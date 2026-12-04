@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { one, run, nowIso } from '../db/index.ts'
 import { env } from '../env.ts'
 import { AppError } from './errors.ts'
@@ -75,12 +76,21 @@ async function verifyWithPortal(key: string): Promise<PortalVerifyResponse | nul
   }
 }
 
-function deriveOfflinePlan(key: string): string {
-  const lower = key.toLowerCase()
-  if (lower.includes('ent') || lower.includes('enterprise')) return 'enterprise'
-  if (lower.includes('plus')) return 'plus'
-  if (lower.includes('community')) return 'community'
-  return 'pro'
+function sign(payload: string): string {
+  const secret = env.MALEO_LICENSE_SECRET || env.MALEO_SECRET_KEY
+  return createHmac('sha256', secret).update(payload).digest('hex').slice(0, 32)
+}
+
+/** Verify a signed offline key: maleo_<plan>_<expiryMs>_<sig> (HMAC). */
+function verifySignedKey(key: string): { plan: string; expiresAt: string } | null {
+  const parts = key.split('_')
+  if (parts.length !== 4 || parts[0] !== 'maleo') return null
+  const [, plan, expiryStr, sig] = parts as [string, string, string, string]
+  if (!['hobby', 'community', 'pro', 'plus', 'enterprise'].includes(plan)) return null
+  const expiry = Number(expiryStr)
+  if (!Number.isFinite(expiry) || expiry <= Date.now()) return null
+  if (sig !== sign(`${plan}:${expiryStr}`)) return null
+  return { plan, expiresAt: new Date(expiry).toISOString() }
 }
 
 function mapPortalPlan(plan: string | undefined): string | null {
@@ -132,19 +142,21 @@ export async function activateLicense(rawKey: string): Promise<License> {
     return getLicense()
   }
 
-  // Offline keys (maleo_/phx_ shapes and dev keys): accept by shape and derive
-  // the plan from the key text, provider stays 'offline'.
-  const plan = deriveOfflinePlan(key)
+  // Offline keys must be cryptographically signed (maleo_<plan>_<expiry>_<sig>).
+  // Unsigned/arbitrary keys are rejected — the plan is never guessed from text.
+  const signed = verifySignedKey(key)
+  if (!signed) {
+    throw new AppError(422, 'invalid_license', 'License key is invalid or not signed.')
+  }
   const now = new Date()
-  const expires = new Date(now.getTime() + 365 * 86_400_000).toISOString()
   run(
     `UPDATE identity_platform_license
-        SET plan = ?, status = 'active', provider = 'offline', license_key = ?, activated_at = ?, expires_at = ?
+        SET plan = ?, status = 'active', provider = 'offline-signed', license_key = ?, activated_at = ?, expires_at = ?
       WHERE id = 1`,
-    plan,
+    signed.plan,
     key,
     now.toISOString(),
-    expires,
+    signed.expiresAt,
   )
   return getLicense()
 }
