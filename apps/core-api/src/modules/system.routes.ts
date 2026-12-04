@@ -131,7 +131,8 @@ export function registerSystemRoutes(app: FastifyInstance): void {
   app.get('/api/v1/system/catalog', async (request) => {
     const context = authenticate(request)
     requirePermission(context, 'ops:read')
-    return fetchCatalog()
+    const query = request.query as { force?: string }
+    return fetchCatalog(query.force === '1' || query.force === 'true')
   })
 
   app.get('/api/v1/observability/metrics', async (request) => {

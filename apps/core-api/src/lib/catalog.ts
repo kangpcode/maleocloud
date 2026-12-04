@@ -50,6 +50,37 @@ async function fetchFrom(url: string): Promise<Record<string, unknown>[]> {
   return normalizeItems(json)
 }
 
+/** Modules advertised by the upstream portal (PhoeniXServ) catalog. */
+const KNOWN_MODULES = [
+  'temporal', 'nacos', 'zincsearch', 'roadrunner', 'etcd', 'qdrant', 'meilisearch',
+  'ollama', 'cloudflare-tunnel', 'mkcert', 'mailpit', 'bun', 'frankenphp', 'caddy',
+  'rabbitmq', 'maven', 'tomcat', 'ruby', 'python', 'redis', 'mongodb', 'postgresql',
+  'mariadb', 'mysql', 'nginx', 'php', 'gradle', 'composer', 'golang', 'nodejs',
+  'apache', 'memcached', 'elasticsearch', 'clickhouse', 'neo4j', 'java', 'rust',
+  'perl', 'erlang', 'zig', 'minio', 'typesense', 'consul', 'swoole-cli', 'rustfs',
+  'numacliproxy', 'api', 'ollama_models',
+]
+
+/** Fallback: scrape the upstream portal HTML for versions + module list. */
+async function htmlFallback(base: string): Promise<CatalogFamily[]> {
+  const response = await fetch(base, {
+    headers: { accept: 'text/html', 'user-agent': 'maleocloud-catalog/1.0' },
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  const html = await response.text()
+  const versions = [...new Set([...html.matchAll(/v(\d+\.\d+\.\d+)/g)].map((m) => m[1]!))]
+  return KNOWN_MODULES.map((language) => ({
+    language,
+    label: language,
+    versions: versions.length ? versions : ['latest'],
+    defaultStartCommand: null,
+    defaultPort: null,
+    note: 'upstream portal catalog',
+    source: base,
+  }))
+}
+
 /** Fetch the upstream software/runtime version catalog (PhoeniXServ). */
 export async function fetchCatalog(force = false): Promise<CatalogResult> {
   if (!force && cache && Date.now() - cache.at < TTL_MS) return cache.result
@@ -89,6 +120,17 @@ export async function fetchCatalog(force = false): Promise<CatalogResult> {
     } catch (error) {
       logger.debug('catalog endpoint failed', { url, message: error instanceof Error ? error.message : String(error) })
     }
+  }
+  // No JSON API — fall back to scraping the portal page.
+  try {
+    const families = await htmlFallback(base)
+    if (families.length) {
+      const result: CatalogResult = { source: `${base} (html)`, families, count: families.length }
+      cache = { at: Date.now(), result }
+      return result
+    }
+  } catch (error) {
+    logger.debug('catalog html fallback failed', { base, message: error instanceof Error ? error.message : String(error) })
   }
   const result: CatalogResult = { source: base, families: [], count: 0, error: 'no catalog endpoint reachable' }
   cache = { at: Date.now(), result }
