@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { createHash, createHmac } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
@@ -72,6 +74,8 @@ function canonicalRepo(input: string | null | undefined): string | null {
   return value || null
 }
 
+const execFileAsync = promisify(execFile)
+
 export function registerSystemRoutes(app: FastifyInstance): void {
   app.get('/healthz', async () => {
     const dbOk = Boolean(one('SELECT 1 AS ok'))
@@ -126,6 +130,20 @@ export function registerSystemRoutes(app: FastifyInstance): void {
     const context = authenticate(request)
     requirePermission(context, 'gungnir:read')
     return gungnirVersion()
+  })
+
+  app.post('/api/v1/system/gungnir/validate', async (request) => {
+    const context = authenticate(request)
+    assertCsrf(request, context)
+    requirePermission(context, 'gungnir:write')
+    const rendered = writeGungnirfile()
+    try {
+      const { stdout } = await execFileAsync('gungnir', ['validate', '-c', rendered.path], { timeout: 6000 })
+      return { ok: true, output: (stdout || 'valid').trim(), hash: rendered.hash, routeCount: rendered.routeCount }
+    } catch (error) {
+      const err = error as { stdout?: string; stderr?: string; message?: string }
+      return { ok: false, output: (err.stderr || err.stdout || err.message || 'validation failed').trim(), hash: rendered.hash }
+    }
   })
 
   app.get('/api/v1/system/catalog', async (request) => {

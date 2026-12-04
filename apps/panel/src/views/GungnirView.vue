@@ -40,6 +40,7 @@ const error = ref('')
 const busy = ref(false)
 const newHostname = ref('')
 const newProject = ref('')
+const version = ref<{ binary: string | null; expected: string; upToDate: boolean } | null>(null)
 
 const tlsCount = computed(() => data.value?.routes.filter((route) => route.tls).length ?? 0)
 const attachedCount = computed(() => data.value?.routes.filter((route) => route.artifact_hash).length ?? 0)
@@ -47,11 +48,13 @@ const attachedCount = computed(() => data.value?.routes.filter((route) => route.
 async function load(): Promise<void> {
   loading.value = true
   try {
-    const [gungnir, projectResult] = await Promise.all([
+    const [gungnir, projectResult, ver] = await Promise.all([
       api<Payload>('/api/v1/gungnir'),
       api<{ projects: { id: string; name: string }[] }>('/api/v1/projects'),
+      api<{ binary: string | null; expected: string; upToDate: boolean }>('/api/v1/system/gungnir/version').catch(() => null),
     ])
     data.value = gungnir
+    version.value = ver
     projects.value = projectResult.projects
     newProject.value ||= projectResult.projects[0]?.id ?? ''
     error.value = ''
@@ -70,6 +73,19 @@ async function reload(): Promise<void> {
     await load()
   } catch (caught) {
     ui.toast(caught instanceof ApiError ? caught.message : 'Reload failed', 'error')
+  } finally {
+    busy.value = false
+  }
+}
+
+async function validate(): Promise<void> {
+  busy.value = true
+  try {
+    const result = await api<{ ok: boolean; output: string }>('/api/v1/system/gungnir/validate', { body: {} })
+    ui.toast(result.ok ? `Gungnirfile valid · ${result.output}` : `Invalid: ${result.output}`, result.ok ? 'ok' : 'error')
+    await load()
+  } catch (caught) {
+    ui.toast(caught instanceof ApiError ? caught.message : 'Validation failed', 'error')
   } finally {
     busy.value = false
   }
@@ -130,6 +146,7 @@ useRefresh(load)
         <MButton variant="secondary" size="sm" :loading="loading" @click="load">
           <template #icon><RefreshCw :size="14" /></template>Refresh
         </MButton>
+        <MButton variant="secondary" size="sm" :loading="busy" @click="validate">Validate</MButton>
         <MButton size="sm" :loading="busy" @click="reload">Hot reload</MButton>
       </div>
     </div>
@@ -140,7 +157,12 @@ useRefresh(load)
       <MStat label="Virtual hosts" :value="data?.routes.length ?? 0" tone="blue" :hint="`${data?.capabilities.globalRouteCount ?? 0} cluster-wide`" />
       <MStat label="TLS (ACME)" :value="tlsCount" hint="HTTP-01 challenge" />
       <MStat label="Attached" :value="attachedCount" hint="routes bound to a deployment" tone="gold" />
-      <MStat label="Config hash" :value="data?.gungnirfile.hash.slice(0, 8) ?? '—'" hint="sha256 of the rendered file" />
+      <MStat
+        label="Gungnir"
+        :value="version?.binary ?? '—'"
+        tone="blue"
+        :hint="version?.upToDate ? 'up to date' : version ? `target ${version.expected}` : 'detecting…'"
+      />
     </div>
 
     <div class="split">
