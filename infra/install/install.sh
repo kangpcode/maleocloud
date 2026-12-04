@@ -84,7 +84,24 @@ node --version
 log "installing Gungnir ${MALEO_GUNGNIR_VERSION}, maleod and maleo CLI"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-# Gungnir comes from its own release (kangpcode/gungnir); maleod/maleo from MaleoCloud.
+
+# Determine the source repo. When run from a clone, use it; when piped via
+# `curl ... | sudo bash`, clone it from GitHub so the whole stack builds from
+# source with no published release required.
+self="${BASH_SOURCE[0]:-$0}"
+repo=""
+if [[ -f "$self" ]]; then
+  repo="$(cd "$(dirname "$self")/../.." 2>/dev/null && pwd || true)"
+fi
+if [[ -z "$repo" || ! -f "$repo/package.json" ]]; then
+  log "cloning MaleoCloud ${MALEO_VERSION} from GitHub"
+  if git clone --depth 1 https://github.com/kangpcode/maleocloud "$tmp/maleocloud-src" 2>/dev/null \
+     && [[ -f "$tmp/maleocloud-src/package.json" ]]; then
+    repo="$tmp/maleocloud-src"
+  fi
+fi
+
+# Gungnir from its own release (kangpcode/gungnir), else build from source.
 if curl -fsSL "$GUNGNIR_RELEASE/gungnir-linux-${ARCH}" -o "$tmp/gungnir" 2>/dev/null; then
   install -m 0755 "$tmp/gungnir" /usr/local/bin/gungnir
 elif command -v cargo >/dev/null 2>&1; then
@@ -96,25 +113,24 @@ elif command -v cargo >/dev/null 2>&1; then
 else
   warn "Gungnir ${MALEO_GUNGNIR_VERSION} not installed; run: sudo bash infra/install/update-gungnir.sh"
 fi
+
+# maleod + maleo: release binary, else build from crates/ (needs cargo).
 for binary in maleod maleo; do
   if curl -fsSL "$MALEO_RELEASE/${binary}-linux-${ARCH}" -o "$tmp/$binary" 2>/dev/null; then
     install -m 0755 "$tmp/$binary" "/usr/local/bin/$binary"
+  elif [[ -n "$repo" && -f "$repo/crates/Cargo.toml" ]] && command -v cargo >/dev/null 2>&1; then
+    log "building ${binary} from source"
+    ( cd "$repo/crates" && cargo build --release -p "$binary" ) \
+      && install -m 0755 "$repo/crates/target/release/$binary" "/usr/local/bin/$binary" \
+      || warn "could not build ${binary}"
   else
-    warn "could not download ${binary}; build from crates/ (cargo build --release -p ${binary})"
+    warn "could not install ${binary}; build from crates/ (cargo build --release -p ${binary})"
   fi
 done
 [[ -x /usr/local/bin/gungnir ]] && setcap 'cap_net_bind_service=+ep' /usr/local/bin/gungnir
 [[ -x /usr/local/bin/maleod ]] && setcap 'cap_kill,cap_dac_override=+ep' /usr/local/bin/maleod
 
 log "installing control plane, panel and portal"
-# Only treat this as a repo install when the script itself is a real file on
-# disk (i.e. run from a clone). When piped via `curl | bash`, $0 is not a file
-# and we fall back to the published release tarball.
-self="${BASH_SOURCE[0]:-$0}"
-repo=""
-if [[ -f "$self" ]]; then
-  repo="$(cd "$(dirname "$self")/../.." 2>/dev/null && pwd || true)"
-fi
 if [[ -n "$repo" && -f "$repo/package.json" ]]; then
   log "installing from repository at $repo"
   # Build needs devDependencies (vite/astro/vue-tsc/tsx), so install the full tree.
@@ -127,9 +143,10 @@ if [[ -n "$repo" && -f "$repo/package.json" ]]; then
   rsync -a --delete "$repo/packages/" "$MALEO_HOME/packages/"
   rsync -a --delete "$repo/node_modules/" "$MALEO_HOME/node_modules/"
   cp "$repo/package.json" "$MALEO_HOME/package.json"
-else
-  curl -fsSL "$MALEO_RELEASE/maleocloud-${MALEO_VERSION}.tar.gz" -o "$tmp/maleo.tar.gz"
+elif curl -fsSL "$MALEO_RELEASE/maleocloud-${MALEO_VERSION}.tar.gz" -o "$tmp/maleo.tar.gz" 2>/dev/null; then
   tar -xzf "$tmp/maleo.tar.gz" -C "$MALEO_HOME"
+else
+  die "could not obtain MaleoCloud source (no local repo, clone failed, no release tarball)"
 fi
 chown -R "$MALEO_USER:$MALEO_USER" "$MALEO_HOME"
 
