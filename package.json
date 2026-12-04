@@ -24,7 +24,8 @@
     "check:schema": "node scripts/check-schema-drift.mjs",
     "typecheck:extension": "tsc -p apps/vscode-extension/tsconfig.json --noEmit",
     "compile:extension": "tsc -p apps/vscode-extension/tsconfig.json",
-    "seed:demo": "tsx --env-file-if-exists=.env apps/core-api/scripts/seed-demo.ts"
+    "seed:demo": "tsx --env-file-if-exists=.env apps/core-api/scripts/seed-demo.ts",
+    "license:gen": "node --env-file-if-exists=.env apps/core-api/scripts/gen-license.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",
