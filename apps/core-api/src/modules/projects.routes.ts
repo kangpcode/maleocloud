@@ -90,6 +90,29 @@ export function projectForOrg(projectId: string, orgId: string): ProjectRow {
   return project
 }
 
+/**
+ * Resolve the framework value the create form submitted into what we persist.
+ * - `autodetect` (or nothing) stays as the `autodetect` sentinel and is resolved
+ *   from the first artifact on the first deployment.
+ * - `other` becomes a normalised custom runtime slug (e.g. "My Cool App" -> "my-cool-app").
+ * - any known framework is stored verbatim.
+ */
+export function resolveProjectFramework(input: {
+  framework?: string
+  customFramework?: string
+}): string {
+  if (input.framework === 'other') {
+    const custom = (input.customFramework ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9.]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+    return custom || 'custom'
+  }
+  if (!input.framework || input.framework === 'autodetect') return 'autodetect'
+  return input.framework
+}
+
 export function registerProjectRoutes(app: FastifyInstance): void {
   app.get('/api/v1/projects', async (request) => {
     const context = authenticate(request)
@@ -155,7 +178,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
 
     const id = newId('prj')
     const now = nowIso()
-    const framework = payload.framework ?? 'static'
+    const framework = resolveProjectFramework({ framework: payload.framework, customFramework: payload.customFramework })
     const node = one<{ id: string }>("SELECT id FROM hosting_nodes WHERE status = 'online' ORDER BY name LIMIT 1")
 
     tx(() => {

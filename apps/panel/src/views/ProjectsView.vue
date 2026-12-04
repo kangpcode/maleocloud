@@ -9,7 +9,7 @@ import MSheet from '@maleo/ui/components/MSheet.vue'
 import MPill from '@maleo/ui/components/MPill.vue'
 import MEmpty from '@maleo/ui/components/MEmpty.vue'
 import { api, ApiError } from '../api.ts'
-import { FRAMEWORK_LABELS, SUPPORTED_FRAMEWORKS, type Framework } from '@maleo/shared-types'
+import { FRAMEWORK_LABELS, SUPPORTED_FRAMEWORKS, FRAMEWORK_AUTO, FRAMEWORK_OTHER } from '@maleo/shared-types'
 import { timeAgo } from '../format.ts'
 import { useUi } from '../stores.ts'
 import { useRefresh } from '../refresh.ts'
@@ -45,7 +45,8 @@ const frameworkFilter = ref('all')
 
 const createOpen = ref(false)
 const name = ref('')
-const framework = ref<Framework>('rufast')
+const framework = ref<string>(FRAMEWORK_AUTO)
+const customFramework = ref('')
 const repository = ref('')
 const creating = ref(false)
 const createError = ref('')
@@ -81,18 +82,24 @@ async function load(): Promise<void> {
 
 async function create(): Promise<void> {
   if (name.value.trim().length < 2) return
+  if (framework.value === FRAMEWORK_OTHER && customFramework.value.trim().length < 1) {
+    createError.value = 'Enter a name for the custom runtime'
+    return
+  }
   creating.value = true
   createError.value = ''
   try {
-    const result = await api<{ project: Project }>('/api/v1/projects', {
-      body: {
-        name: name.value.trim(),
-        framework: framework.value,
-        ...(repository.value.trim() ? { repository: repository.value.trim() } : {}),
-      },
-    })
+    const body: Record<string, unknown> = {
+      name: name.value.trim(),
+      framework: framework.value,
+    }
+    if (framework.value === FRAMEWORK_OTHER) body.customFramework = customFramework.value.trim()
+    if (repository.value.trim()) body.repository = repository.value.trim()
+    const result = await api<{ project: Project }>('/api/v1/projects', { body })
     createOpen.value = false
     name.value = ''
+    framework.value = FRAMEWORK_AUTO
+    customFramework.value = ''
     repository.value = ''
     ui.toast('Project created', 'ok')
     await router.push(`/projects/${result.project.id}`)
@@ -210,10 +217,26 @@ useRefresh(load)
         <MField label="Project name" for-id="name">
           <input id="name" v-model="name" class="input" placeholder="checkout-api" @keyup.enter="create" />
         </MField>
-        <MField label="Framework" for-id="framework">
+        <MField label="Framework" for-id="framework" hint="Auto-detect inspects your first artifact and locks the runtime automatically">
           <select id="framework" v-model="framework" class="select">
-            <option v-for="code in SUPPORTED_FRAMEWORKS" :key="code" :value="code">{{ FRAMEWORK_LABELS[code] }}</option>
+            <optgroup label="Automatic">
+              <option :value="FRAMEWORK_AUTO">Auto-detect from first artifact (recommended)</option>
+            </optgroup>
+            <optgroup label="Built-in frameworks">
+              <option v-for="code in SUPPORTED_FRAMEWORKS" :key="code" :value="code">{{ FRAMEWORK_LABELS[code] }}</option>
+            </optgroup>
+            <optgroup label="Custom">
+              <option :value="FRAMEWORK_OTHER">Other / custom runtime…</option>
+            </optgroup>
           </select>
+        </MField>
+        <MField
+          v-if="framework === FRAMEWORK_OTHER"
+          label="Custom runtime name"
+          for-id="custom-framework"
+          hint="Shown in the panel and used as the build hint, e.g. Elixir, Zig, Laravel"
+        >
+          <input id="custom-framework" v-model="customFramework" class="input" placeholder="Elixir" @keyup.enter="create" />
         </MField>
         <MField label="Git repository (optional)" for-id="repo" hint="Used by the webhook gateway to match pushes">
           <input id="repo" v-model="repository" class="input mono" placeholder="kangpcode/checkout-api" />

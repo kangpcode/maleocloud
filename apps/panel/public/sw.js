@@ -1,5 +1,5 @@
 /* MaleoCloud panel service worker — offline shell only, never caches API state. */
-const CACHE = 'maleo-shell-v1'
+const CACHE = 'maleo-shell-v2'
 const SHELL = ['/app/', '/app/manifest.webmanifest', '/app/maleo-mark.svg']
 
 self.addEventListener('install', (event) => {
@@ -42,13 +42,15 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then(
       (cached) =>
         cached ??
-        fetch(request).then((response) => {
-          if (response.ok && response.type === 'basic') {
-            const clone = response.clone()
-            caches.open(CACHE).then((cache) => cache.put(request, clone))
-          }
-          return response
-        }),
+        fetch(request)
+          .then((response) => {
+            if (response.ok && response.type === 'basic') {
+              const clone = response.clone()
+              caches.open(CACHE).then((cache) => cache.put(request, clone))
+            }
+            return response
+          })
+          .catch(() => Response.error()),
     ),
   )
 })

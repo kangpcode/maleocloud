@@ -40,6 +40,20 @@ export const SUPPORTED_FRAMEWORKS = [
 
 export type Framework = (typeof SUPPORTED_FRAMEWORKS)[number]
 
+/** Sentinel option: resolve the runtime from the first artifact / repository. */
+export const FRAMEWORK_AUTO = 'autodetect' as const
+/** Sentinel option: user supplies a custom runtime name. */
+export const FRAMEWORK_OTHER = 'other' as const
+
+/** Options offered by the project-creation selector, in display order. */
+export const SELECTABLE_FRAMEWORKS = [
+  FRAMEWORK_AUTO,
+  ...SUPPORTED_FRAMEWORKS,
+  FRAMEWORK_OTHER,
+] as const
+
+export type SelectableFramework = (typeof SELECTABLE_FRAMEWORKS)[number]
+
 export const FRAMEWORK_LABELS: Record<Framework, string> = {
   rufast: 'RuFast',
   papastro: 'Papastro',
@@ -131,12 +145,18 @@ export const slugSchema = z
   .max(48)
   .regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, 'Lowercase letters, digits and dashes only')
 
-export const createProjectSchema = z.object({
-  name: z.string().trim().min(2).max(60),
-  slug: slugSchema.optional(),
-  framework: z.enum(SUPPORTED_FRAMEWORKS).optional(),
-  repository: z.string().trim().max(200).optional(),
-})
+export const createProjectSchema = z
+  .object({
+    name: z.string().trim().min(2).max(60),
+    slug: slugSchema.optional(),
+    framework: z.enum(SELECTABLE_FRAMEWORKS).optional(),
+    customFramework: z.string().trim().min(1).max(40).optional(),
+    repository: z.string().trim().max(200).optional(),
+  })
+  .refine((value) => value.framework !== FRAMEWORK_OTHER || Boolean(value.customFramework), {
+    message: 'Provide a runtime name for the custom framework',
+    path: ['customFramework'],
+  })
 
 export const deploymentFileSchema = z.object({
   path: z

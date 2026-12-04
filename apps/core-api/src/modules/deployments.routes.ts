@@ -133,7 +133,11 @@ export function registerDeploymentRoutes(app: FastifyInstance): void {
       context.user.id,
       createdAt,
     )
-    run('UPDATE hosting_projects SET framework = ?, updated_at = ? WHERE id = ?', detection.framework, createdAt, projectId)
+    // Resolve an `autodetect` project to the detected framework on first deploy.
+    // An explicit choice (including a custom "other" runtime) is preserved.
+    if (project.framework === 'autodetect' || !project.framework) {
+      run('UPDATE hosting_projects SET framework = ?, updated_at = ? WHERE id = ?', detection.framework, createdAt, projectId)
+    }
 
     writeBuildLog(id, `maleo deploy accepted: ${tree.fileCount} files, ${(tree.sizeBytes / 1024).toFixed(1)} KiB`)
     writeBuildLog(id, `artifact tree ${tree.treeHash} stored at content-addressed root`)

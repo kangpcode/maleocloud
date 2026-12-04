@@ -1,0 +1,112 @@
+{
+  "name": "maleocloud",
+  "displayName": "MaleoCloud",
+  "description": "Deploy to MaleoCloud from VS Code, Cursor or Windsurf: device-flow sign-in, project list, one-click preview/production deploys and live build logs.",
+  "version": "0.2.0",
+  "publisher": "kangpcode",
+  "license": "Apache-2.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["Other", "Deployment"],
+  "keywords": ["maleocloud", "deploy", "hosting", "rufast", "papastro", "gungnir"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onView:maleocloud.projects", "onCommand:maleo.login"],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "maleocloud",
+          "title": "MaleoCloud",
+          "icon": "media/maleo.svg"
+        }
+      ]
+    },
+    "views": {
+      "maleocloud": [
+        {
+          "id": "maleocloud.projects",
+          "name": "Projects",
+          "icon": "media/maleo.svg",
+          "contextualTitle": "MaleoCloud"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "maleocloud.projects",
+        "contents": "Sign in to MaleoCloud to list your projects, deploy and follow build logs.\n[Sign in with device code](command:maleo.login)\nSet `maleo.apiUrl` first if your control plane is not on http://localhost:8787."
+      }
+    ],
+    "commands": [
+      { "command": "maleo.login", "title": "MaleoCloud: Sign in", "icon": "$(account)" },
+      { "command": "maleo.logout", "title": "MaleoCloud: Sign out", "icon": "$(sign-out)" },
+      { "command": "maleo.refresh", "title": "MaleoCloud: Refresh projects", "icon": "$(refresh)" },
+      { "command": "maleo.deployPreview", "title": "MaleoCloud: Deploy to Preview", "icon": "$(cloud-upload)" },
+      { "command": "maleo.deployProduction", "title": "MaleoCloud: Deploy to Production", "icon": "$(rocket)" },
+      { "command": "maleo.streamLogs", "title": "MaleoCloud: Follow build logs", "icon": "$(output)" },
+      { "command": "maleo.rollback", "title": "MaleoCloud: Roll back production", "icon": "$(history)" },
+      { "command": "maleo.openProject", "title": "MaleoCloud: Open project in panel", "icon": "$(link-external)" },
+      { "command": "maleo.showOutput", "title": "MaleoCloud: Show output", "icon": "$(terminal)" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "maleo.refresh", "when": "view == maleocloud.projects", "group": "navigation@1" },
+        { "command": "maleo.login", "when": "view == maleocloud.projects", "group": "navigation@2" }
+      ],
+      "view/item/context": [
+        {
+          "command": "maleo.deployPreview",
+          "when": "view == maleocloud.projects && viewItem == project",
+          "group": "inline@1"
+        },
+        {
+          "command": "maleo.deployProduction",
+          "when": "view == maleocloud.projects && viewItem == project",
+          "group": "inline@2"
+        },
+        {
+          "command": "maleo.openProject",
+          "when": "view == maleocloud.projects && viewItem == project",
+          "group": "navigation@1"
+        },
+        {
+          "command": "maleo.streamLogs",
+          "when": "view == maleocloud.projects && viewItem == deployment",
+          "group": "inline@1"
+        },
+        {
+          "command": "maleo.rollback",
+          "when": "view == maleocloud.projects && viewItem == deployment",
+          "group": "inline@2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "MaleoCloud",
+      "properties": {
+        "maleo.apiUrl": {
+          "type": "string",
+          "default": "http://localhost:8787",
+          "description": "Base URL of the MaleoCloud control plane API."
+        },
+        "maleo.panelUrl": {
+          "type": "string",
+          "default": "http://localhost:3000/app",
+          "description": "URL of the MaleoCloud panel, used by \"Open project in panel\"."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p tsconfig.json",
+    "watch": "tsc -p tsconfig.json --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.5",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.6.3"
+  }
+}
