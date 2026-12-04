@@ -207,6 +207,18 @@ useRefresh(load)
       </MCard>
     </div>
 
+    <MCard
+      v-if="catalog && catalog.count"
+      title="Upstream runtime catalog"
+      :subtitle="`${catalog.count} modules · ${catalog.source}`"
+    >
+      <div class="row wrap" style="gap: 6px">
+        <span v-for="family in catalog.families" :key="family.language" class="chip neutral" :title="family.versions.join(', ')">
+          {{ family.label }}<span class="tiny faint"> · {{ family.versions[0] }}</span>
+        </span>
+      </div>
+    </MCard>
+
     <MSheet :open="installOpen" :title="`Install ${target?.name ?? ''}`" subtitle="Creates a project and a production deployment" @close="installOpen = false">
       <div class="stack-sm">
         <div class="glass-quiet" style="padding: 12px 14px">
