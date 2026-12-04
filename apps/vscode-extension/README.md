@@ -1,7 +1,5 @@
 # MaleoCloud for VS Code (Cursor, Windsurf, OpenVSX)
 
-![MaleoCloud for VS Code](media/banner.png)
-
 Deploy to MaleoCloud from the editor: device-flow sign-in, a live project list, one-click preview
 and production deploys, and the build log streamed into an output channel while it runs.
 
@@ -63,8 +61,14 @@ npm run package -w maleocloud                    # → .maleo/maleocloud-vscode.
 
 `npm run package` runs `vscode:prepublish` (compile) and writes the VSIX outside the package
 directory, so a stale `.vsix` never ends up inside a later package. The manifest points at
-`media/icon.png` (128 × 128) and `media/banner.png` (1280 × 640); both are rendered from the
-checked-in SVGs in `media/`.
+`media/icon.png` (128 × 128) for the Marketplace icon.
+
+Brand assets live in `media/`, rendered from the checked-in SVGs with headless Chrome:
+
+| Asset | Size | Used for |
+| --- | --- | --- |
+| `media/icon.png` | 128 × 128 | Marketplace / OpenVSX icon (`package.json#icon`) |
+| `media/banner.png` | 1280 × 640 | Listing banner for the Marketplace/GitHub pages (not referenced from this README, because a relative image needs a `repository` URL) |
 
 Publishing needs credentials and was not performed here:
 

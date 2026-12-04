@@ -172,7 +172,7 @@ useRefresh(load)
           <div v-for="node in data?.nodes ?? []" :key="node.id" class="node-row">
             <Server :size="16" class="muted" />
             <div class="grow" style="min-width: 0">
-              <div class="row" style="gap: 8px">
+              <div class="row node-title">
                 <span class="small strong">{{ node.name }}</span>
                 <MPill :status="node.status" />
                 <span class="chip neutral">{{ node.role }}</span>
@@ -287,6 +287,14 @@ useRefresh(load)
 }
 .node-row:last-child {
   border-bottom: 0;
+}
+.node-title {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.node-title > .strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .node-live {
   display: flex;

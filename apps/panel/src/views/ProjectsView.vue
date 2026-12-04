@@ -238,7 +238,7 @@ useRefresh(load)
         >
           <input id="custom-framework" v-model="customFramework" class="input" placeholder="Elixir" @keyup.enter="create" />
         </MField>
-        <MField label="Git repository (optional)" for-id="repo" hint="Used by the webhook gateway to match pushes">
+        <MField label="Git repository (optional)" for-id="repo" hint="Files are imported automatically from the default branch; pushes via the webhook redeploy">
           <input id="repo" v-model="repository" class="input mono" placeholder="kangpcode/checkout-api" />
         </MField>
         <p v-if="createError" class="alert alert--error">{{ createError }}</p>

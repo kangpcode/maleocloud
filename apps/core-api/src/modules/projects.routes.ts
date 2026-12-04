@@ -15,6 +15,8 @@ import { audit } from '../lib/audit.ts'
 import { emit } from '../lib/events.ts'
 import { writeGungnirfile } from '../lib/gungnirfile.ts'
 import { getSettings } from '../lib/settings.ts'
+import { logger } from '../lib/logger.ts'
+import { importGitToProject } from '../lib/git-import.ts'
 
 export interface PlanRow {
   code: string
@@ -238,8 +240,35 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     })
     emit('hosting.project.created', { projectId: id, orgId })
 
+    const created = one<ProjectRow>('SELECT * FROM hosting_projects WHERE id = ?', id)!
+
+    // Auto-import files from the Git repository when one was supplied, so the
+    // project has real files immediately (Vercel/aaPanel-style).
+    if (payload.repository) {
+      void importGitToProject(created, payload.repository, context.user.id).catch((error: unknown) => {
+        logger.error({ err: String(error), projectId: id, repository: payload.repository }, 'git import failed')
+      })
+    }
+
     reply.status(201)
-    return { project: one<ProjectRow>('SELECT * FROM hosting_projects WHERE id = ?', id) }
+    return { project: created, importing: Boolean(payload.repository) }
+  })
+
+  app.post('/api/v1/projects/:projectId/import-git', async (request, reply) => {
+    const context = authenticate(request)
+    assertCsrf(request, context)
+    requirePermission(context, 'project:write')
+    const { projectId } = request.params as { projectId: string }
+    const orgId = context.viewer.organizationId
+    if (!orgId) throw notFound('Project')
+    const project = projectForOrg(projectId, orgId)
+    const body = (request.body ?? {}) as { repository?: string }
+    const repository = (body.repository ?? project.repository ?? '').trim()
+    if (!repository) throw new AppError(422, 'no_repository', 'No Git repository is configured for this project')
+
+    const deployment = await importGitToProject(project, repository, context.user.id)
+    reply.status(201)
+    return { deployment, repository }
   })
 
   app.get('/api/v1/projects/:projectId', async (request) => {

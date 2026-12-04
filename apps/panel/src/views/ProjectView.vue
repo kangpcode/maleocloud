@@ -7,6 +7,7 @@ import {
   Copy,
   Database,
   Globe,
+  GitBranch,
   KeyRound,
   Plus,
   Rocket,
@@ -197,6 +198,12 @@ async function action(run: () => Promise<void>, success: string): Promise<void> 
 }
 
 /* ------------------------------------------------------------------ deploy */
+
+async function importGit(): Promise<void> {
+  await action(async () => {
+    await api(`/api/v1/projects/${projectId.value}/import-git`, { method: 'POST', body: {} })
+  }, 'Importing files from Git…')
+}
 
 async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
@@ -490,6 +497,10 @@ useRefresh(load)
         </p>
       </div>
       <div class="page-head__actions">
+        <MButton v-if="project?.repository" variant="secondary" size="sm" :loading="busy" @click="importGit">
+          <template #icon><GitBranch :size="14" /></template>
+          Import from Git
+        </MButton>
         <MButton variant="secondary" size="sm" :loading="busy" @click="rollback">
           <template #icon><ScrollText :size="14" /></template>
           Rollback

@@ -263,7 +263,7 @@ useRefresh(load)
       <div class="stack">
         <MCard title="Projects" subtitle="Everything currently attached to this organization" accent="blue">
           <template #actions>
-            <RouterLink to="/projects" class="small" style="font-weight: 620">View all</RouterLink>
+            <RouterLink to="/projects" class="small nowrap" style="font-weight: 620">View all</RouterLink>
           </template>
 
           <div v-if="loading" class="stack-sm">
