@@ -1,5 +1,7 @@
 # MaleoCloud for VS Code (Cursor, Windsurf, OpenVSX)
 
+![MaleoCloud for VS Code](media/banner.png)
+
 Deploy to MaleoCloud from the editor: device-flow sign-in, a live project list, one-click preview
 and production deploys, and the build log streamed into an output channel while it runs.
 
@@ -51,13 +53,28 @@ the inline history action rolls production back to it.
 | `maleo.openProject` | Open the project in the panel |
 | `maleo.showOutput` | Focus the MaleoCloud output channel |
 
-## Build
+## Build and package
 
 ```bash
 npm install
-npm run compile:extension
+npm run compile:extension                       # from the repository root
+npm run package -w maleocloud                    # → .maleo/maleocloud-vscode.vsix
 ```
 
-The compiled entry point is `dist/extension.js` (gitignored). Marketing and publishing
-(`vsce publish`, OpenVSX) are not wired up in this repository; the sources are complete and
-type-checked, not published.
+`npm run package` runs `vscode:prepublish` (compile) and writes the VSIX outside the package
+directory, so a stale `.vsix` never ends up inside a later package. The manifest points at
+`media/icon.png` (128 × 128) and `media/banner.png` (1280 × 640); both are rendered from the
+checked-in SVGs in `media/`.
+
+Publishing needs credentials and was not performed here:
+
+```bash
+VSCE_PAT=... npm run publish:marketplace -w maleocloud
+OVSX_PAT=... npm run publish:openvsx -w maleocloud
+```
+
+`ovsx publish` uploads the VSIX produced by `npm run package`; run that first.
+
+## Licence
+
+Apache-2.0, matching the rest of MaleoCloud (see `LICENSE`).
