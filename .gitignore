@@ -13,3 +13,7 @@ data/
 *.sqlite
 *.sqlite-journal
 .DS_Store
+
+# Local-only docs (never publish)
+AGENTS.md
+AKUN.md
