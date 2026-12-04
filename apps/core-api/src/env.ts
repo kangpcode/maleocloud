@@ -16,6 +16,9 @@ const schema = z.object({
   MALEO_BOOTSTRAP_PASSWORD: z.string().min(10).default('MaleoCloud#2026'),
   MALEO_BOOTSTRAP_NAME: z.string().min(2).default('Kangpcode'),
   MALEO_GIT_WEBHOOK_SECRET: z.string().optional(),
+  MALEO_ACME_EMAIL: z.string().email().default('ops@maleocloud.id'),
+  MALEO_GUNGNIR_PID: z.string().min(1).default('/run/maleocloud/gungnir.pid'),
+  MALEO_GUNGNIR_CERT_DIR: z.string().min(1).default('/var/lib/gungnir/certs'),
   DUITKU_MERCHANT_CODE: z.string().optional(),
   DUITKU_API_KEY: z.string().optional(),
   DUITKU_SANDBOX: z

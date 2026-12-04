@@ -26,11 +26,11 @@ fn main() -> anyhow::Result<()> {
             println!("{}", serde_json::json!({ "path": path, "digest": hash }));
         }
         "apply" => {
-            let socket = PathBuf::from(
+            let pid_file = PathBuf::from(
                 args.next()
-                    .unwrap_or_else(|| "/run/maleocloud/gungnir.sock".into()),
+                    .unwrap_or_else(|| "/run/maleocloud/gungnir.pid".into()),
             );
-            let hash = apply(&config, &path, &socket)?;
+            let hash = apply(&config, &path, &pid_file)?;
             println!("{}", serde_json::json!({ "path": path, "digest": hash, "reloaded": true }));
         }
         other => anyhow::bail!("unknown command {other}; use render | write | apply"),

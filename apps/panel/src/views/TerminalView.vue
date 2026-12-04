@@ -123,12 +123,10 @@ function recall(direction: -1 | 1): void {
   command.value = history.value[historyIndex.value] ?? ''
 }
 
+// Loading a project list sets projectId, which triggers loadConsole exactly once.
 watch(projectId, loadConsole)
 
-onMounted(async () => {
-  await loadProjects()
-  await loadConsole()
-})
+onMounted(loadProjects)
 </script>
 
 <template>
@@ -152,11 +150,12 @@ onMounted(async () => {
     <p v-if="error" class="alert alert--error">{{ error }}</p>
 
     <MCard title="Artifact console" :subtitle="info?.projectName ?? 'Select a project'" flush>
-      <template #actions>
-        <select v-model="projectId" class="select" style="max-width: 240px" aria-label="Project">
+      <div class="console-picker">
+        <label class="tiny faint" for="console-project">Project</label>
+        <select id="console-project" v-model="projectId" class="select" aria-label="Project">
           <option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option>
         </select>
-      </template>
+      </div>
 
       <div class="console-head">
         <span :class="['chip', ready ? 'ok' : 'neutral']">{{ ready ? 'deployment ready' : 'no active deployment' }}</span>
@@ -177,7 +176,7 @@ onMounted(async () => {
 
       <div class="console-input">
         <Terminal :size="15" class="muted" />
-        <span class="mono tiny faint">{{ info?.projectName ?? 'project' }}:~$</span>
+        <span class="mono tiny faint prompt">{{ info?.projectName ?? 'project' }}:~$</span>
         <input
           v-model="command"
           class="input mono"
@@ -218,6 +217,18 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.console-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--glass-hairline);
+}
+
+.console-picker select {
+  max-width: 280px;
+}
+
 .console-head {
   display: flex;
   align-items: center;
@@ -261,6 +272,20 @@ onMounted(async () => {
   gap: 8px;
   padding: 12px 16px;
   border-top: 1px solid var(--glass-hairline);
+  flex-wrap: wrap;
+}
+
+.console-input .prompt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+
+.console-input .input {
+  flex: 1 1 160px;
+  min-width: 0;
+  width: auto;
 }
 
 .console-empty {

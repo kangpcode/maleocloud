@@ -24,6 +24,7 @@ Gungnir (Rust edge)  ──►  Astro portal  ─┬─►  core-api (TS modular
 | `apps/panel` | Vue 3 + TypeScript Liquid Glass panel: overview, projects, Gungnir, runtimes, databases, domains/DNS, cron, email, marketplace, artifact console, billing, team, ops suite (PWA) |
 | `apps/portal` | Astro public portal: landing, pricing + custom calculator, community, docs, status |
 | `apps/gateway` | Local dev gateway on `:3000` (API, `/app`, `/preview`, websockets) mirroring Gungnir's routing |
+| `apps/vscode-extension` | VS Code / Cursor / Windsurf extension: device-flow sign-in, project tree, deploy buttons, streamed build logs |
 | `crates/maleo-buildpacks` | Polyglot framework detection + build plans (RuFast and Papastro first-class) |
 | `crates/maleo-gungnir-bridge` | Gungnirfile renderer, digest and atomic reload |
 | `crates/maleod` | Host daemon: `/proc` telemetry, cgroup v2 quotas, tenant process supervision, UDS JSON-RPC |
@@ -78,11 +79,11 @@ same tables the panel reads.
 | Phase | Scope | State |
 | --- | --- | --- |
 | 0 | Monorepo, validated env, migrations, logging, health checks, event outbox | Done |
-| 1 | Gungnirfile generation + atomic reload contract, fingerprint headers, Wappalyzer package | Done in TS; Rust bridge written, not compiled here |
+| 1 | Gungnirfile generation (upstream `kangpcode/gungnir` syntax) + SIGHUP zero-downtime reload, fingerprint headers, Wappalyzer package | Done in TS; Rust bridge written, not compiled here |
 | 2 | Identity, Argon2id, TOTP, sessions + CSRF, API tokens, RBAC (36 permissions / 8 roles), audit log | Done |
 | 3 | Polyglot buildpack detection, artifact store, health probe, atomic cutover, rollback; RuFast/Papastro profiles | Done for static text artifacts; container/PHP-FPM execution requires `maleod` |
 | 4 | Liquid Glass system, desktop command center, mobile shell (bottom nav, sheets, pull-to-refresh, PWA), full customer panel, Astro portal | Done |
-| 5 | Deploy API + delta blobs + git webhooks; Rust CLI and VS Code extension sources | API done; CLI written; extension pending |
+| 5 | Deploy API + delta blobs + git webhooks; Rust CLI and VS Code extension | API and extension done; Rust CLI written, not compiled here |
 | 6 | Plans, custom quote calculator, Community engine, Duitku (signed) + manual transfers, PDF receipts, subscription lifecycle | Done; Duitku runs only with merchant keys |
 | 7 | KPI, timelines/incidents, Kanban tasks, 24/7 shifts with handover and swap approval, per-role dashboards | Done |
 | 8 | `/proc` telemetry, SSE stream, audit trail, tenant isolation checks, rate limiting | Partial — see limitations |

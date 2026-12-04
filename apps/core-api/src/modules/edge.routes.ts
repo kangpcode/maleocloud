@@ -97,7 +97,9 @@ export function registerEdgeRoutes(app: FastifyInstance): void {
       routeCount: rendered.routeCount,
       path: rendered.path,
       appliedAt: nowIso(),
-      note: 'Gungnirfile rendered and hot-reload signal written; the Gungnir process picks it up on its watch interval.',
+      note: rendered.reloaded
+        ? 'Gungnirfile rendered and Gungnir reloaded via SIGHUP (zero-downtime router swap).'
+        : 'Gungnirfile rendered; Gungnir not running on this host, so no SIGHUP was sent.',
     }
   })
 
