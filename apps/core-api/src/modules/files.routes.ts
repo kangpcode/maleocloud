@@ -8,7 +8,7 @@ import { authenticate, assertCsrf, requirePermission } from '../auth/context.ts'
 import { badRequest, conflict, notFound, parse } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
 import { audit } from '../lib/audit.ts'
-import { safeRelativePath, artifactRoot } from '../lib/artifacts.ts'
+import { safeRelativePath, artifactRoot, readManifest, treeDir } from '../lib/artifacts.ts'
 
 const blobsDir = join(artifactRoot, 'blobs')
 mkdirSync(blobsDir, { recursive: true })
@@ -236,5 +236,55 @@ export function registerFileRoutes(app: FastifyInstance): void {
       ip: request.ip,
     })
     return { ok: true }
+  // Artifact files (read-only) — the files of the latest deployment, e.g. a
+  // Git import. These come from the content-addressed artifact store.
+  app.get('/api/v1/projects/:projectId/artifact-files', async (request) => {
+    const context = authenticate(request)
+    requirePermission(context, 'project:read')
+    const { projectId } = request.params as { projectId: string }
+    const orgId = context.viewer.organizationId
+    projectGuard(projectId, orgId)
+
+    const deployment = one<{ id: string; artifact_hash: string | null; status: string; framework: string; commit_ref: string | null }>(
+      `SELECT id, artifact_hash, status, framework, commit_ref
+         FROM hosting_deployments WHERE project_id = ? ORDER BY created_at DESC LIMIT 1`,
+      projectId,
+    )
+    if (!deployment?.artifact_hash) {
+      return { deploymentId: deployment?.id ?? null, status: deployment?.status ?? null, framework: deployment?.framework ?? null, files: [] }
+    }
+    const files = readManifest(deployment.artifact_hash)
+    return {
+      deploymentId: deployment.id,
+      status: deployment.status,
+      framework: deployment.framework,
+      commitRef: deployment.commit_ref,
+      files,
+    }
+  })
+
+  app.get('/api/v1/projects/:projectId/artifact-files/*', async (request, reply) => {
+    const context = authenticate(request)
+    requirePermission(context, 'project:read')
+    const { projectId, '*': rest } = request.params as { projectId: string; '*': string }
+    const orgId = context.viewer.organizationId
+    projectGuard(projectId, orgId)
+
+    const deployment = one<{ artifact_hash: string | null }>(
+      'SELECT artifact_hash FROM hosting_deployments WHERE project_id = ? ORDER BY created_at DESC LIMIT 1',
+      projectId,
+    )
+    if (!deployment?.artifact_hash) throw notFound('Artifact file')
+    const tree = treeDir(deployment.artifact_hash)
+    const clean = (rest ?? '').replace(/^\/+/, '')
+    if (clean.includes('..') || clean.includes('\0')) throw notFound('Artifact file')
+    const target = join(tree, clean)
+    if (target !== tree && !target.startsWith(tree + '/')) throw notFound('Artifact file')
+    if (!existsSync(target)) throw notFound('Artifact file')
+    const buffer = readFileSync(target)
+    reply.header('content-type', 'application/octet-stream')
+    reply.header('content-length', String(buffer.byteLength))
+    reply.header('cache-control', 'private, max-age=0, must-revalidate')
+    return reply.send(buffer)
   })
 }
