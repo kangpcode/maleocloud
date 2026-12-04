@@ -82,6 +82,8 @@ export interface ProjectRow {
   status: string
   node_id: string | null
   active_deployment_id: string | null
+  desired_state: string
+  always_on: number
   created_by: string
   created_at: string
   updated_at: string
