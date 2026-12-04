@@ -19,6 +19,9 @@
     "dev:portal": "npm run dev -w @maleo/portal",
     "dev:gateway": "npm run dev -w @maleo/gateway",
     "typecheck": "npm run typecheck -w @maleo/shared-types && npm run typecheck -w @maleo/core-api && npm run typecheck -w @maleo/panel",
-    "seed:demo": "node --env-file-if-exists=.env apps/core-api/scripts/seed-demo.ts"
+    "seed:demo": "tsx --env-file-if-exists=.env apps/core-api/scripts/seed-demo.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2"
   }
 }

@@ -20,8 +20,8 @@ Gungnir (Rust edge)  ──►  Astro portal  ─┬─►  core-api (TS modular
 
 | Path | Contents |
 | --- | --- |
-| `apps/core-api` | Control plane: auth/RBAC, projects, deployments, Gungnir routing, billing (Duitku + manual), community verification, ops suite |
-| `apps/panel` | Vue 3 + TypeScript Liquid Glass panel (customer + internal operations, PWA) |
+| `apps/core-api` | Control plane: auth/RBAC, projects, deployments, Gungnir routing, runtimes, databases, DNS, mail config, marketplace starters, billing (Duitku + manual), community verification, ops suite |
+| `apps/panel` | Vue 3 + TypeScript Liquid Glass panel: overview, projects, Gungnir, runtimes, databases, domains/DNS, cron, email, marketplace, artifact console, billing, team, ops suite (PWA) |
 | `apps/portal` | Astro public portal: landing, pricing + custom calculator, community, docs, status |
 | `apps/gateway` | Local dev gateway on `:3000` (API, `/app`, `/preview`, websockets) mirroring Gungnir's routing |
 | `crates/maleo-buildpacks` | Polyglot framework detection + build plans (RuFast and Papastro first-class) |
@@ -83,6 +83,18 @@ same tables the panel reads.
 | 8 | `/proc` telemetry, SSE stream, audit trail, tenant isolation checks, rate limiting | Partial — see limitations |
 | 9 | Installer, Postgres DDL, Gungnirfile template, docs | Written; not executed on a fresh host |
 
+Panel modules added on top of the phases above:
+
+| Module | Backend | State |
+| --- | --- | --- |
+| Runtimes & Languages | `platform.routes.ts` — runtime catalog, per-project version/workers/profile in `hosting_runtime_configs` | Configuration is real and audited; maleod applies it |
+| Databases | `edge.routes.ts` + `/api/v1/databases` aggregate — SQLite provisioned and queried on the host | Ready; server engines report 503 without maleod |
+| Domains & DNS | zones, records, zone-file export, certificates | Ready |
+| Cron & Automations | `hosting_cron_jobs` create/pause/delete | Stored; runs need maleod |
+| Email Services | `mail.routes.ts` — domains, RSA-2048 DKIM keys, Argon2id mailboxes, forwarders, SPF/DKIM/DMARC written into the DNS zone | Configuration real; delivery needs an MTA |
+| Marketplace | `hosting_starters` catalog + install (`/api/v1/marketplace/:code/deploy`) creating a project, artifact and production deployment | Ready |
+| Terminal / console | `/api/v1/projects/:id/console` — allowlisted read-only commands in the active artifact tree, audited | Ready; interactive PTY needs maleod |
+
 ## Verification (what was actually run)
 
 ```bash
@@ -124,6 +136,11 @@ These are reported by the running system rather than hidden:
   bank transfer, unique-code generation, proof upload, approval and PDF receipts work.
 - **PostgreSQL DDL is shipped, not executed** — the running control plane uses
   `node:sqlite` with table names mirroring the Postgres schemas.
+- **No mail transport** — mail domains, DKIM keys, mailboxes and DNS records are real, but
+  mailbox status stays `pending_mta` until Postfix/Dovecot is attached beside maleod.
+- **The terminal is an artifact console** — only `ls`, `cat`, `head`, `tail`, `wc`, `du`, `stat`,
+  `file`, `grep` and `find` run, inside the active artifact directory, with every call audited.
+  An interactive PTY requires the maleod shell unit.
 - **Text artifacts only in the panel upload** — the deployment API accepts text files;
   binary assets must be uploaded through the CLI/artifact store path.
 
