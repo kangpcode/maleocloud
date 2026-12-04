@@ -1,0 +1,20 @@
+{
+  "name": "MaleoCloud Panel",
+  "short_name": "MaleoCloud",
+  "description": "MaleoCloud control panel — projects, Gungnir routing, deployments, billing and operations.",
+  "start_url": "/app/overview",
+  "scope": "/app/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0B5ED7",
+  "categories": ["developer", "productivity", "business"],
+  "icons": [
+    {
+      "src": "/app/maleo-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

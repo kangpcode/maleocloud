@@ -1,0 +1,113 @@
+/* ==========================================================================
+   MaleoCloud — Liquid Glass design tokens
+   Brand: Maleo Blue + Pure White + Maleo Golden Yellow
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Brand */
+  --maleo-blue: #0b5ed7;
+  --maleo-blue-hover: #094bb0;
+  --maleo-blue-deep: #0f295c;
+  --maleo-blue-ink: #081a3d;
+  --ink-brand: var(--maleo-blue-deep);
+  --maleo-gold-deep: #8a5605;
+  --success-deep: #047857;
+  --danger-deep: #b91c1c;
+  --maleo-blue-soft: #e8f0fe;
+  --maleo-gold: #f59e0b;
+  --maleo-gold-bright: #facc15;
+  --maleo-gold-soft: #fef3c7;
+
+  /* Surfaces */
+  --canvas: #f8fafc;
+  --canvas-raised: #ffffff;
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.88);
+  --glass-quiet: rgba(255, 255, 255, 0.52);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-hairline: rgba(11, 94, 215, 0.12);
+  --glass-blur: blur(18px) saturate(165%);
+
+  /* Ink */
+  --ink: #0b1324;
+  --ink-soft: #40506b;
+  --ink-muted: #6b7b96;
+  --ink-faint: #93a1b8;
+  --on-brand: #ffffff;
+
+  /* Semantic */
+  --success: #10b981;
+  --success-soft: #d9f7ec;
+  --warning: var(--maleo-gold);
+  --warning-soft: var(--maleo-gold-soft);
+  --danger: #ef4444;
+  --danger-soft: #fee2e2;
+  --info: var(--maleo-blue);
+  --info-soft: var(--maleo-blue-soft);
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(15, 41, 92, 0.06);
+  --shadow-sm: 0 2px 10px rgba(15, 41, 92, 0.06), 0 1px 2px rgba(15, 41, 92, 0.04);
+  --shadow-md: 0 12px 32px rgba(15, 41, 92, 0.08), 0 2px 8px rgba(15, 41, 92, 0.04);
+  --shadow-lg: 0 28px 64px rgba(15, 41, 92, 0.14), 0 4px 12px rgba(15, 41, 92, 0.06);
+  --shadow-brand: 0 12px 28px rgba(11, 94, 215, 0.24);
+
+  /* Geometry */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+
+  /* Typography */
+  --font-display: 'Plus Jakarta Sans', 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, monospace;
+
+  /* Layout */
+  --sidebar-w: 268px;
+  --sidebar-w-collapsed: 78px;
+  --topbar-h: 66px;
+  --page-max: 1440px;
+  --gap: 20px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-swift: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --dur-slow: 380ms;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas: #071329;
+  --canvas-raised: #0b1c3a;
+  --glass: rgba(15, 33, 64, 0.72);
+  --glass-strong: rgba(18, 39, 74, 0.9);
+  --glass-quiet: rgba(15, 33, 64, 0.5);
+  --glass-border: rgba(148, 179, 240, 0.16);
+  --glass-hairline: rgba(120, 168, 255, 0.18);
+
+  --ink: #eaf1ff;
+  --ink-soft: #b9c8e4;
+  --ink-muted: #8ea2c4;
+  --ink-faint: #6b80a4;
+  --ink-brand: #93c5fd;
+  --maleo-gold-deep: #fcd34d;
+  --success-deep: #6ee7b7;
+  --danger-deep: #fca5a5;
+
+  --maleo-blue-soft: rgba(11, 94, 215, 0.22);
+  --maleo-gold-soft: rgba(245, 158, 11, 0.18);
+  --success-soft: rgba(16, 185, 129, 0.18);
+  --danger-soft: rgba(239, 68, 68, 0.18);
+  --info-soft: rgba(11, 94, 215, 0.24);
+
+  --shadow-md: 0 16px 40px rgba(2, 8, 23, 0.5);
+  --shadow-lg: 0 32px 72px rgba(2, 8, 23, 0.6);
+}

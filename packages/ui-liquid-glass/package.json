@@ -1,0 +1,13 @@
+{
+  "name": "@maleo/ui-liquid-glass",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./src/tokens.css",
+    "./glass.css": "./src/glass.css",
+    "./components/*": "./src/components/*",
+    "./*": "./src/*"
+  },
+  "files": ["src"]
+}

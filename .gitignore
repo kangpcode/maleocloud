@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.next/
+.astro/
+.output/
+target/
+*.log
+.env
+.env.*
+!.env.example
+.maleo/
+data/
+*.sqlite
+*.sqlite-journal
+.DS_Store

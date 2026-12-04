@@ -1,0 +1,132 @@
+# MaleoCloud
+
+Next-generation hosting platform and unified control panel.
+Creator & principal architect: **Kangpcode (Dhafa Nazula Permadi)**.
+
+MaleoCloud is a **modular monolith**: one repository, strict domain boundaries, one
+deployable control plane. A Rust edge (Gungnir) terminates traffic, `maleod` supervises
+tenant runtimes on the host, and a TypeScript core owns identity, hosting, billing and
+operations. The customer panel and the internal ops suite are the same Vue application,
+and the public portal is a static Astro build.
+
+```
+Gungnir (Rust edge)  ──►  Astro portal  ─┬─►  core-api (TS modular monolith)  ──►  SQLite / PostgreSQL
+                     ──►  Vue panel     ─┘            │
+                                                     ├──►  maleod  (Rust, UDS)  ──►  cgroup v2 / tenant processes
+                                                     └──►  artifact store (content-addressed) ──►  Gungnirfile reload
+```
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `apps/core-api` | Control plane: auth/RBAC, projects, deployments, Gungnir routing, billing (Duitku + manual), community verification, ops suite |
+| `apps/panel` | Vue 3 + TypeScript Liquid Glass panel (customer + internal operations, PWA) |
+| `apps/portal` | Astro public portal: landing, pricing + custom calculator, community, docs, status |
+| `apps/gateway` | Local dev gateway on `:3000` (API, `/app`, `/preview`, websockets) mirroring Gungnir's routing |
+| `crates/maleo-buildpacks` | Polyglot framework detection + build plans (RuFast and Papastro first-class) |
+| `crates/maleo-gungnir-bridge` | Gungnirfile renderer, digest and atomic reload |
+| `crates/maleod` | Host daemon: `/proc` telemetry, cgroup v2 quotas, tenant process supervision, UDS JSON-RPC |
+| `crates/maleo-cli` | `maleo` CLI: login, init, deploy, logs, env, rollback, domains |
+| `packages/shared-types` | Zod contracts and the RBAC matrix shared by every app |
+| `packages/ui-liquid-glass` | Design tokens, glass CSS and Vue components |
+| `packages/wappalyzer-signatures` | Ready-to-PR technology definitions |
+| `infra/postgres` | Production multi-schema DDL |
+| `infra/gungnir` | Gungnirfile reference template |
+| `infra/install` | Bare-metal Debian/Ubuntu installer |
+
+## Quick start (local, no Docker needed)
+
+Requirements: Node.js ≥ 22.6 (uses native TypeScript type stripping and `node:sqlite`).
+
+```bash
+npm install
+cp .env.example .env          # then set MALEO_SECRET_KEY and MALEO_BOOTSTRAP_PASSWORD
+npm run build:types
+npm run seed:demo             # real users, artifacts, deployments, invoices, ops records
+
+npm run dev:api               # :8787  control plane
+npm run dev:panel             # :5173  panel (served under /app/)
+npm run dev:portal            # :4321  portal
+npm run dev:gateway           # :3000  unified entry point
+```
+
+Open `http://localhost:3000/` for the portal and `http://localhost:3000/app/` for the panel.
+
+### Demo accounts (`npm run seed:demo`, password `MaleoCloud-Dev-2026`)
+
+| Account | Role | What it shows |
+| --- | --- | --- |
+| `founder@maleocloud.id` | Superadmin | Everything, including verification queues and KPI targets |
+| `demo@maleocloud.id` | Organization owner (Pro) | Three projects, deployments, invoices, Community application |
+| `noc@maleocloud.id` | NOC / SRE | Nodes, incidents, shift check-in, maintenance timeline |
+| `support@maleocloud.id` | Support & Billing | Manual transfer queue, Community queue, SLA tasks |
+| `ops@maleocloud.id` | Ops Manager | Roster, swap approvals, KPI records, task board |
+
+The seeder is idempotent: it exits early if `demo@maleocloud.id` already exists. It
+writes through the real services — Argon2id hashes, the artifact store (so
+`/preview/<deploymentId>/` serves the seeded HTML), invoices, proofs on disk and the
+same tables the panel reads.
+
+## Phase status
+
+| Phase | Scope | State |
+| --- | --- | --- |
+| 0 | Monorepo, validated env, migrations, logging, health checks, event outbox | Done |
+| 1 | Gungnirfile generation + atomic reload contract, fingerprint headers, Wappalyzer package | Done in TS; Rust bridge written, not compiled here |
+| 2 | Identity, Argon2id, TOTP, sessions + CSRF, API tokens, RBAC (36 permissions / 8 roles), audit log | Done |
+| 3 | Polyglot buildpack detection, artifact store, health probe, atomic cutover, rollback; RuFast/Papastro profiles | Done for static text artifacts; container/PHP-FPM execution requires `maleod` |
+| 4 | Liquid Glass system, desktop command center, mobile shell (bottom nav, sheets, pull-to-refresh, PWA), full customer panel, Astro portal | Done |
+| 5 | Deploy API + delta blobs + git webhooks; Rust CLI and VS Code extension sources | API done; CLI written; extension pending |
+| 6 | Plans, custom quote calculator, Community engine, Duitku (signed) + manual transfers, PDF receipts, subscription lifecycle | Done; Duitku runs only with merchant keys |
+| 7 | KPI, timelines/incidents, Kanban tasks, 24/7 shifts with handover and swap approval, per-role dashboards | Done |
+| 8 | `/proc` telemetry, SSE stream, audit trail, tenant isolation checks, rate limiting | Partial — see limitations |
+| 9 | Installer, Postgres DDL, Gungnirfile template, docs | Written; not executed on a fresh host |
+
+## Verification (what was actually run)
+
+```bash
+npm run typecheck   # shared-types + core-api (tsc) + panel (vue-tsc)
+npm run build       # shared-types dist, panel Vite build, Astro static build
+npm run seed:demo
+curl -sI http://127.0.0.1:8787/healthz   # X-Powered-By: MaleoCloud, Server: Gungnir/0.9 (MaleoCloud)
+```
+
+The Rust crates and the installer were **not compiled or executed** in this workspace
+(no Rust toolchain, no root Debian host, no Postgres binaries). They are complete
+sources, not verified binaries.
+
+## Security model
+
+- Every privileged endpoint resolves a session or bearer token, then checks a named
+  permission; tenant queries are scoped by `org_id` from the session, never from input.
+- Cookie mutations require the `x-maleo-csrf` double-submit header; bearer CLI tokens
+  skip CSRF because they are not ambient credentials.
+- Passwords are Argon2id (`hash-wasm`), TOTP is RFC 6238, sessions are stored as SHA-256
+  hashes with expiry and are revocable per device.
+- Rate limiting is per-IP with stricter buckets for login and billing.
+- Artifact paths are normalised and rejected on traversal; env vars and database
+  credentials are encrypted at rest with `MALEO_SECRET_KEY`.
+- Duitku webhooks verify `MD5(merchantCode + amount + merchantOrderId + apiKey)` and are
+  idempotent on the provider transaction id.
+
+## Honest limitations on a single host
+
+These are reported by the running system rather than hidden:
+
+- **`maleod` not connected** — the panel and `/healthz` report `maleod: false`. Container
+  builds and cgroup enforcement need the daemon on a real node; the control plane stores
+  and serves artifacts and fails binary/container builds explicitly instead of pretending.
+- **Gungnir not running locally** — `/healthz` reports `gungnir: false`. Preview URLs are
+  served by `core-api` at `/preview/:deploymentId/` as a documented stand-in until the
+  bridge reloads a live Gungnir.
+- **Duitku disabled without keys** — checkout returns `503` with a clear message; manual
+  bank transfer, unique-code generation, proof upload, approval and PDF receipts work.
+- **PostgreSQL DDL is shipped, not executed** — the running control plane uses
+  `node:sqlite` with table names mirroring the Postgres schemas.
+- **Text artifacts only in the panel upload** — the deployment API accepts text files;
+  binary assets must be uploaded through the CLI/artifact store path.
+
+## License
+
+Apache-2.0. Gungnir, RuFast and Papastro are separate projects by the same author.

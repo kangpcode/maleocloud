@@ -1,0 +1,122 @@
+---
+import '../styles/global.css'
+
+interface Props {
+  title: string
+  description: string
+  path: string
+}
+
+const { title, description, path } = Astro.props
+const nav = [
+  { href: '/', label: 'Platform' },
+  { href: '/pricing', label: 'Pricing' },
+  { href: '/community', label: 'Community' },
+  { href: '/docs', label: 'Docs' },
+  { href: '/status', label: 'Status' },
+]
+const canonical = new URL(Astro.url.pathname, 'https://maleocloud.id').toString()
+---
+
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · MaleoCloud</title>
+    <meta name="description" content={description} />
+    <meta name="generator" content="MaleoCloud" />
+    <meta name="hosting-platform" content="MaleoCloud" />
+    <meta name="theme-color" content="#0B5ED7" />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:title" content={`${title} · MaleoCloud`} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MaleoCloud" />
+    <link rel="icon" href="/maleo-mark.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script is:inline>
+      try {
+        var stored = localStorage.getItem('maleo.theme')
+        if (stored === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
+      } catch (error) {}
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a class="brand" href="/" aria-label="MaleoCloud home">
+          <span class="brand__mark">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+              <path
+                d="M4 18V8.6c0-.9 1-1.4 1.7-.9L12 12.6l6.3-4.9c.7-.5 1.7 0 1.7.9V18"
+                stroke="currentColor"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"></path>
+              <circle cx="12" cy="17.4" r="1.5" fill="currentColor"></circle>
+            </svg>
+          </span>
+          MaleoCloud
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          {nav.map((item) => (
+            <a href={item.href} aria-current={path === item.href ? 'page' : undefined}>
+              {item.label}
+            </a>
+          ))}
+          <a class="header-cta" href="/app/">
+            Open panel
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="portal">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <div>
+          <div class="brand" style="font-size: 14px; margin-bottom: 8px">
+            <span class="brand__mark" style="width: 28px; height: 28px; border-radius: 9px">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+                <path
+                  d="M4 18V8.6c0-.9 1-1.4 1.7-.9L12 12.6l6.3-4.9c.7-.5 1.7 0 1.7.9V18"
+                  stroke="currentColor"
+                  stroke-width="2.1"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"></path>
+              </svg>
+            </span>
+            MaleoCloud
+          </div>
+          <p style="max-width: 42ch; line-height: 1.6">
+            Next-generation hosting platform and unified control panel by Kangpcode (Dhafa Nazula Permadi).
+          </p>
+          <p style="margin-top: 10px" class="mono">
+            Served by Gungnir · X-Powered-By: MaleoCloud · id-bdg-1
+          </p>
+        </div>
+        <nav aria-label="Footer">
+          <a href="/pricing">Pricing</a>
+          <a href="/community">Community</a>
+          <a href="/docs">Documentation</a>
+          <a href="/status">Status</a>
+          <a href="https://github.com/kangpcode/gungnir" rel="noopener">Gungnir</a>
+          <a href="https://github.com/kangpcode/rufast" rel="noopener">RuFast</a>
+          <a href="https://github.com/kangpcode/papastro" rel="noopener">Papastro</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

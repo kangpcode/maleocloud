@@ -1,0 +1,171 @@
+---
+import Base from '../layouts/Base.astro'
+---
+
+<Base
+  title="Status"
+  description="Live MaleoCloud platform status: Gungnir edge, control plane, build pipeline, managed databases, incidents and planned maintenance."
+  path="/status"
+>
+  <section class="section" style="padding-top: 50px">
+    <div class="section__head">
+      <span class="eyebrow"><span class="status-dot" id="hero-dot"></span> Status page</span>
+      <h2 id="hero-title">Checking platform status</h2>
+      <p id="hero-detail">Reading the live incident and maintenance feed from the control plane.</p>
+    </div>
+
+    <div class="status-grid">
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px">
+          <h3>Components</h3>
+          <span class="mono" style="font-size: 11px; color: var(--ink-faint)" id="region">region —</span>
+        </div>
+        <div id="components">
+          <div class="status-row"><span class="status-dot"></span><span>Loading components…</span></div>
+        </div>
+        <p class="mono" style="font-size: 11px; color: var(--ink-faint); margin-top: 12px" id="updated">—</p>
+      </div>
+
+      <div class="card card--gold">
+        <h3>Last 30 days</h3>
+        <div style="font-family: var(--font-display); font-size: 2rem; font-weight: 800; letter-spacing: -0.03em" id="incident-count">—</div>
+        <p style="font-size: 12px; color: var(--ink-muted)">incidents recorded, including resolved ones</p>
+        <hr class="glass-line" style="margin: 12px 0" />
+        <p style="font-size: 12px; color: var(--ink-muted)">
+          Page auto-refreshes every 30 seconds. Incidents published here are created by the NOC shift in the operations
+          panel — there is no separate status editor.
+        </p>
+      </div>
+    </div>
+
+    <div class="section" style="padding-bottom: 0">
+      <h2 style="font-size: 1.2rem; margin-bottom: 12px">Active incidents</h2>
+      <div class="card" id="incidents">
+        <div class="status-row"><span class="status-dot"></span><span>Loading…</span></div>
+      </div>
+
+      <h2 style="font-size: 1.2rem; margin: 26px 0 12px">Scheduled maintenance</h2>
+      <div class="card" id="maintenance">
+        <div class="status-row"><span class="status-dot"></span><span>Loading…</span></div>
+      </div>
+
+      <h2 style="font-size: 1.2rem; margin: 26px 0 12px">Incident history</h2>
+      <div class="card" id="history">
+        <div class="status-row"><span class="status-dot"></span><span>Loading…</span></div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  interface Component {
+    name: string
+    status: string
+  }
+  interface Incident {
+    id: string
+    title: string
+    severity: string
+    status: string
+    started_at: string
+    resolved_at?: string | null
+  }
+  interface Maintenance {
+    id: string
+    title: string
+    starts_at: string
+    ends_at: string | null
+    description: string | null
+  }
+  interface StatusPayload {
+    region: string
+    updatedAt: string
+    components: Component[]
+    incidents: Incident[]
+    maintenance: Maintenance[]
+    history: Incident[]
+    incidents30d: number
+  }
+
+  const el = (id: string): HTMLElement => document.getElementById(id) as HTMLElement
+
+  function formatDate(value: string | null | undefined): string {
+    if (!value) return '—'
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return value
+    return `${date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })} ${date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`
+  }
+
+  function row(html: string, tone = ''): string {
+    return `<div class="status-row"><span class="status-dot ${tone}"></span><span style="flex:1">${html}</span></div>`
+  }
+
+  function empty(message: string): string {
+    return `<div class="status-row" style="color: var(--ink-faint); font-size: 12.5px">${message}</div>`
+  }
+
+  function renderIncident(incident: Incident, suffix = ''): string {
+    const tone = incident.severity === 'critical' ? 'status-dot--down' : incident.severity === 'major' ? 'status-dot--degraded' : ''
+    return row(
+      `<strong>${incident.title}</strong><div style="font-size:11.5px;color:var(--ink-faint)">${incident.status} · ${incident.severity} · started ${formatDate(incident.started_at)}${suffix}</div>`,
+      tone,
+    )
+  }
+
+  async function load(): Promise<void> {
+    try {
+      const response = await fetch('/api/v1/status', { headers: { accept: 'application/json' } })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const data = (await response.json()) as StatusPayload
+
+      const degraded = data.components.filter((component) => component.status !== 'operational')
+      el('hero-title').textContent = degraded.length ? 'Degraded service' : 'All systems operational'
+      el('hero-detail').textContent = degraded.length
+        ? `${degraded.length} component(s) reporting a problem in ${data.region}.`
+        : `Gungnir edge, control plane, build pipeline and managed databases in ${data.region}.`
+      el('hero-dot').className = `status-dot ${degraded.length ? 'status-dot--degraded' : ''}`
+
+      el('components').innerHTML = data.components
+        .map((component) => {
+          const tone = component.status === 'operational' ? '' : component.status === 'degraded' ? 'status-dot--degraded' : 'status-dot--down'
+          return row(`<span>${component.name}</span><div style="font-size:11.5px;color:var(--ink-faint)">${component.status}</div>`, tone)
+        })
+        .join('')
+
+      el('incidents').innerHTML = data.incidents.length
+        ? data.incidents.map((incident) => renderIncident(incident)).join('')
+        : empty('No active incidents.')
+
+      el('maintenance').innerHTML = data.maintenance.length
+        ? data.maintenance
+            .map((window) =>
+              row(
+                `<strong>${window.title}</strong><div style="font-size:11.5px;color:var(--ink-faint)">${formatDate(window.starts_at)} → ${formatDate(window.ends_at)}${window.description ? ` · ${window.description}` : ''}</div>`,
+              ),
+            )
+            .join('')
+        : empty('No maintenance windows scheduled.')
+
+      el('history').innerHTML = data.history.length
+        ? data.history
+            .slice(0, 8)
+            .map((incident) => renderIncident(incident, incident.resolved_at ? ` · resolved ${formatDate(incident.resolved_at)}` : ''))
+            .join('')
+        : empty('No resolved incidents recorded.')
+
+      el('region').textContent = data.region
+      el('updated').textContent = `Updated ${formatDate(data.updatedAt)}`
+      el('incident-count').textContent = String(data.incidents30d)
+    } catch (error) {
+      el('hero-title').textContent = 'Status feed unavailable'
+      el('hero-detail').textContent = 'The control plane did not answer the status request from this browser.'
+      el('hero-dot').className = 'status-dot status-dot--down'
+      el('incidents').innerHTML = empty('Unable to reach /api/v1/status.')
+      el('maintenance').innerHTML = empty('Unable to reach /api/v1/status.')
+      el('history').innerHTML = empty('Unable to reach /api/v1/status.')
+    }
+  }
+
+  void load()
+  window.setInterval(() => void load(), 30_000)
+</script>

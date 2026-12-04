@@ -1,0 +1,24 @@
+{
+  "name": "maleocloud",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "MaleoCloud — modular monolith hosting platform and unified control panel",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "build:types": "npm run build -w @maleo/shared-types",
+    "build": "npm run build:types && npm run build -w @maleo/panel && npm run build -w @maleo/portal",
+    "dev:api": "npm run dev -w @maleo/core-api",
+    "dev:panel": "npm run dev -w @maleo/panel",
+    "dev:portal": "npm run dev -w @maleo/portal",
+    "dev:gateway": "npm run dev -w @maleo/gateway",
+    "typecheck": "npm run typecheck -w @maleo/shared-types && npm run typecheck -w @maleo/core-api && npm run typecheck -w @maleo/panel",
+    "seed:demo": "node --env-file-if-exists=.env apps/core-api/scripts/seed-demo.ts"
+  }
+}

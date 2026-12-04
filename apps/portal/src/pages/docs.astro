@@ -1,0 +1,149 @@
+---
+import Base from '../layouts/Base.astro'
+
+const sections = [
+  ['quickstart', 'Quickstart'],
+  ['cli', 'CLI'],
+  ['api', 'REST API'],
+  ['gungnir', 'Gungnirfile'],
+  ['rufast', 'RuFast'],
+  ['papastro', 'Papastro'],
+  ['community', 'Community'],
+]
+
+const esc = (value: string): string =>
+  value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+const quickstart = esc(`curl -s https://panel.maleocloud.id/api/v1/healthz
+
+# authenticate (sets the maleo_session cookie)
+curl -c cookies.txt -H 'content-type: application/json' \\
+  -d '{"email":"you@example.com","password":"..."}' \\
+  https://panel.maleocloud.id/api/v1/auth/login
+
+# create a project
+curl -b cookies.txt -H 'content-type: application/json' \\
+  -H 'x-maleo-csrf: <csrfToken>' \\
+  -d '{"name":"Checkout","framework":"rufast"}' \\
+  https://panel.maleocloud.id/api/v1/projects`)
+
+const cli = esc(`maleo login              # device flow against the panel
+maleo init               # detect framework, write maleo.json
+maleo dev                # local dev with env sync
+maleo deploy             # preview deployment
+maleo deploy --prod      # production with health probe
+maleo env pull           # pull encrypted env vars
+maleo rollback dpl_...   # instant rollback
+maleo logs --follow      # stream runtime logs`)
+
+const api = esc(`POST /api/v1/projects/:id/deployments
+{
+  "environment": "production",
+  "commitRef": "main",
+  "message": "Ship checkout v2",
+  "files": [
+    { "path": "index.html", "sha256": "9f2c...", "content": "<!doctype html>..." },
+    { "path": "assets/app.js", "sha256": "3ab1..." }
+  ]
+}`)
+
+const gungnirfile = esc(`site "checkout.maleo.app" {
+  upstream "app" { address "127.0.0.1:30911" }
+  tls { acme email "ops@maleocloud.id" }
+  compress brotli gzip
+  http2 on
+  spa fallback "/index.html"
+  limits { rps 120 burst 240 }
+  headers {
+    "X-Powered-By" "MaleoCloud"
+    "X-Served-By" "Gungnir"
+  }
+}`)
+
+const rufast = esc(`{
+  "framework": "rufast",
+  "build": { "cache": ["target", "~/.cargo/registry"] },
+  "runtime": { "healthPath": "/healthz", "gracefulDrainSec": 15 }
+}`)
+
+const papastro = esc(`{
+  "framework": "papastro",
+  "runtime": { "php": "8.3", "opcache": "production" },
+  "hooks": { "preDeploy": ["php artisan migrate --force"] }
+}`)
+---
+
+<Base
+  title="Documentation"
+  description="MaleoCloud developer documentation: CLI, REST API, Gungnirfile routing, RuFast and Papastro deployment guides."
+  path="/docs"
+>
+  <div class="docs">
+    <nav class="docs__nav" aria-label="Documentation">
+      {sections.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
+    </nav>
+
+    <div class="docs__body">
+      <h1 style="font-size: 1.9rem; letter-spacing: -0.035em; margin-bottom: 8px">Developer documentation</h1>
+      <p class="muted">
+        Everything below runs against a real control plane. The panel, CLI and API share one contract defined in
+        <code>@maleo/shared-types</code>.
+      </p>
+
+      <h2 id="quickstart">Quickstart</h2>
+      <p>Create a project, upload an artifact and get a preview URL from the panel or the API.</p>
+      <pre><code set:html={quickstart} /></pre>
+      <p>
+        Cookie-authenticated mutations require the <code>x-maleo-csrf</code> header returned by
+        <code>GET /api/v1/auth/me</code>. Bearer tokens (<code>maleo_pat_...</code>) skip CSRF and are scoped per
+        permission.
+      </p>
+
+      <h2 id="cli">CLI</h2>
+      <pre><code set:html={cli} /></pre>
+
+      <h2 id="api">REST API</h2>
+      <p>
+        The API is versioned under <code>/api/v1</code>. Deployments accept a content-addressed file tree; existing
+        blobs are referenced by SHA-256 instead of re-uploading.
+      </p>
+      <pre><code set:html={api} /></pre>
+      <p>
+        Responses carry the platform fingerprint: <code>X-Powered-By: MaleoCloud</code>,
+        <code>X-Served-By: Gungnir</code>, <code>X-MaleoCloud-Region</code>.
+      </p>
+
+      <h2 id="gungnir">Gungnirfile</h2>
+      <p>
+        Each project gets a generated Gungnirfile. The bridge renders it, validates it and triggers a hot reload — the
+        old upstream keeps serving until the new one passes its probe.
+      </p>
+      <pre><code set:html={gungnirfile} /></pre>
+
+      <h2 id="rufast">RuFast</h2>
+      <p>
+        Detected from <code>Cargo.toml</code> plus the RuFast crate. Builds use a persistent cargo cache and the
+        runtime exposes per-route latency, memory and requests-per-second in the project view.
+      </p>
+      <pre><code set:html={rufast} /></pre>
+
+      <h2 id="papastro">Papastro</h2>
+      <p>
+        Detected from <code>composer.json</code> and the Papastro package. MaleoCloud sets an OPcache profile, injects
+        database credentials at build time and runs pre/post-deploy hooks.
+      </p>
+      <pre><code set:html={papastro} /></pre>
+
+      <h2 id="community">Community</h2>
+      <p>
+        Applications are submitted from the panel, checked automatically (repository, institutional domain, attribution
+        header) and reviewed by a human. Approval upgrades the organization immediately; re-verification is due every
+        six months.
+      </p>
+      <p>
+        Non-commercial only: online gambling, phishing, crypto mining and large paid SaaS are excluded regardless of
+        verification path.
+      </p>
+    </div>
+  </div>
+</Base>

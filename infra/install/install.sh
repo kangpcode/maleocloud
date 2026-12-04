@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+# MaleoCloud native installer — Debian/Ubuntu bare metal.
+#
+#   curl -sSL https://get.maleocloud.id | sudo bash
+#
+# Installs: Gungnir (edge), maleod (host daemon), core-api (control plane),
+# the built panel/portal assets, PostgreSQL, Redis, and systemd units.
+# Everything it writes lives under /etc/maleocloud, /var/lib/maleocloud and
+# /opt/maleocloud. It never overwrites an existing /etc/maleocloud/maleocloud.env.
+set -Eeuo pipefail
+
+MALEO_VERSION="${MALEO_VERSION:-0.1.0}"
+MALEO_RELEASE="${MALEO_RELEASE:-https://github.com/kangpcode/maleocloud/releases/download/v${MALEO_VERSION}}"
+MALEO_REGION="${MALEO_REGION:-$(cat /etc/maleocloud/region 2>/dev/null || echo id-bdg-1)}"
+MALEO_USER="maleocloud"
+MALEO_HOME="/opt/maleocloud"
+MALEO_STATE="/var/lib/maleocloud"
+MALEO_ETC="/etc/maleocloud"
+NODE_MIN_MAJOR=22
+
+log()  { printf '\033[1;34m[maleo]\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[maleo]\033[0m %s\n' "$*"; }
+die()  { printf '\033[1;31m[maleo]\033[0m %s\n' "$*" >&2; exit 1; }
+
+trap 'die "installer failed at line $LINENO"' ERR
+
+[[ $EUID -eq 0 ]] || die "run as root (sudo bash install.sh)"
+[[ -r /etc/os-release ]] || die "unsupported distribution: /etc/os-release missing"
+. /etc/os-release
+case "${ID:-}" in
+  debian|ubuntu) ;;
+  *) die "supported distributions: Debian 12+, Ubuntu 22.04+. Found: ${ID:-unknown}" ;;
+esac
+
+ARCH="$(uname -m)"
+case "$ARCH" in
+  x86_64|aarch64) ;;
+  *) die "unsupported architecture: $ARCH" ;;
+esac
+
+if [[ -e "$MALEO_ETC/maleocloud.env" ]]; then
+  warn "existing $MALEO_ETC/maleocloud.env detected — keeping it"
+  KEEP_ENV=1
+else
+  KEEP_ENV=0
+fi
+
+log "installing system packages"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq ca-certificates curl gnupg jq postgresql redis-server \
+  cgroup-tools libcap2-bin openssl >/dev/null
+
+log "creating service account and directories"
+if ! id "$MALEO_USER" >/dev/null 2>&1; then
+  useradd --system --create-home --home-dir "$MALEO_HOME" --shell /usr/sbin/nologin "$MALEO_USER"
+fi
+install -d -m 0750 -o "$MALEO_USER" -g "$MALEO_USER" "$MALEO_HOME" "$MALEO_STATE" \
+  "$MALEO_STATE/trees" "$MALEO_STATE/logs" "$MALEO_STATE/units" "$MALEO_STATE/proofs" \
+  "$MALEO_ETC" /run/maleocloud
+chown "$MALEO_USER:$MALEO_USER" /run/maleocloud
+chmod 0750 /run/maleocloud
+
+log "installing Node.js ${NODE_MIN_MAJOR}.x (control plane runtime)"
+if ! command -v node >/dev/null 2>&1 || [[ "$(node -p 'process.versions.node.split(".")[0]')" -lt $NODE_MIN_MAJOR ]]; then
+  install -d -m 0755 /etc/apt/keyrings
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
+    | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
+  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MIN_MAJOR}.x nodistro main" \
+    > /etc/apt/sources.list.d/nodesource.list
+  apt-get update -qq
+  apt-get install -y -qq nodejs >/dev/null
+fi
+node --version
+
+log "installing Gungnir, maleod and maleo CLI"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+for binary in gungnir maleod maleo; do
+  curl -fsSL "$MALEO_RELEASE/${binary}-linux-${ARCH}" -o "$tmp/$binary"
+  install -m 0755 "$tmp/$binary" "/usr/local/bin/$binary"
+done
+setcap 'cap_net_bind_service=+ep' /usr/local/bin/gungnir
+setcap 'cap_kill,cap_dac_override=+ep' /usr/local/bin/maleod
+
+log "installing control plane, panel and portal"
+if [[ -d "$(dirname "$0")/../.." ]] && [[ -f "$(dirname "$0")/../../package.json" ]]; then
+  repo="$(cd "$(dirname "$0")/../.." && pwd)"
+  log "installing from repository at $repo"
+  ( cd "$repo" && npm ci --omit=dev --no-audit --no-fund && npm run build )
+  rsync -a --delete "$repo/apps/core-api/" "$MALEO_HOME/core-api/"
+  rsync -a --delete "$repo/apps/panel/dist/" "$MALEO_HOME/panel/"
+  rsync -a --delete "$repo/apps/portal/dist/" "$MALEO_HOME/portal/"
+else
+  curl -fsSL "$MALEO_RELEASE/maleocloud-${MALEO_VERSION}.tar.gz" -o "$tmp/maleo.tar.gz"
+  tar -xzf "$tmp/maleo.tar.gz" -C "$MALEO_HOME"
+fi
+chown -R "$MALEO_USER:$MALEO_USER" "$MALEO_HOME"
+
+log "preparing PostgreSQL role and database"
+if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='maleocloud'" | grep -q 1; then
+  db_password="$(openssl rand -hex 24)"
+  sudo -u postgres psql -qc "CREATE ROLE maleocloud LOGIN PASSWORD '${db_password}'"
+  sudo -u postgres psql -qc "CREATE DATABASE maleocloud OWNER maleocloud"
+  echo "$db_password" > "$MALEO_ETC/postgres.password"
+  chmod 0600 "$MALEO_ETC/postgres.password"
+fi
+if [[ -f "$MALEO_HOME/core-api/src/db/migrations/001_init.sql" && -f "$MALEO_ETC/postgres.password" ]]; then
+  PGPASSWORD="$(cat "$MALEO_ETC/postgres.password")" psql -h 127.0.0.1 -U maleocloud -d maleocloud \
+    -v ON_ERROR_STOP=1 -q -f "$(dirname "$0")/../postgres/001_schema.sql" || warn "schema already applied or unavailable"
+fi
+
+if [[ "$KEEP_ENV" -eq 0 ]]; then
+  log "writing $MALEO_ETC/maleocloud.env"
+  secret="$(openssl rand -hex 32)"
+  cat > "$MALEO_ETC/maleocloud.env" <<ENV
+NODE_ENV=production
+MALEO_API_PORT=8787
+MALEO_PUBLIC_ORIGIN=https://panel.maleocloud.id
+MALEO_REGION=${MALEO_REGION}
+MALEO_SECRET_KEY=${secret}
+MALEO_DB_PATH=${MALEO_STATE}/maleocloud.sqlite
+MALEO_ARTIFACT_ROOT=${MALEO_STATE}
+MALEO_MALEOD_SOCKET=/run/maleocloud/maleod.sock
+MALEO_GUNGNIRFILE=/etc/maleocloud/Gungnirfile
+MALEO_BOOTSTRAP_EMAIL=founder@maleocloud.id
+# Set a password before first boot; the bootstrap user is created once.
+MALEO_BOOTSTRAP_PASSWORD=
+# Duitku — leave empty to keep gateway checkout disabled (manual transfer works).
+MALEO_DUITKU_MERCHANT_CODE=
+MALEO_DUITKU_API_KEY=
+MALEO_DUITKU_MODE=sandbox
+ENV
+  chmod 0640 "$MALEO_ETC/maleocloud.env"
+  chown root:"$MALEO_USER" "$MALEO_ETC/maleocloud.env"
+fi
+
+log "installing Gungnirfile baseline"
+if [[ ! -f "$MALEO_ETC/Gungnirfile" ]]; then
+  sed -e "s|\${MALEO_REGION}|${MALEO_REGION}|g" \
+      -e "s|\${ACME_EMAIL}|ops@maleocloud.id|g" \
+      -e "s|\${TREE_HASH}|pending|g" \
+      "$(dirname "$0")/../gungnir/Gungnirfile.template" > "$MALEO_ETC/Gungnirfile"
+  chown root:"$MALEO_USER" "$MALEO_ETC/Gungnirfile"
+  chmod 0640 "$MALEO_ETC/Gungnirfile"
+fi
+
+log "installing systemd units"
+cat > /etc/systemd/system/maleod.service <<'UNIT'
+[Unit]
+Description=MaleoCloud host daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/bin/maleod --require-cgroups
+Restart=always
+RestartSec=2
+RuntimeDirectory=maleocloud
+RuntimeDirectoryMode=0750
+LimitNOFILE=1048576
+NoNewPrivileges=false
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+cat > /etc/systemd/system/gungnir.service <<'UNIT'
+[Unit]
+Description=Gungnir edge web server (MaleoCloud)
+After=network-online.target maleod.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=maleocloud
+Group=maleocloud
+ExecStart=/usr/local/bin/gungnir --config /etc/maleocloud/Gungnirfile
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=2
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+cat > /etc/systemd/system/maleocloud-api.service <<UNIT
+[Unit]
+Description=MaleoCloud control plane API
+After=network-online.target postgresql.service maleod.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=${MALEO_USER}
+Group=${MALEO_USER}
+WorkingDirectory=${MALEO_HOME}/core-api
+EnvironmentFile=${MALEO_ETC}/maleocloud.env
+ExecStart=/usr/bin/node --enable-source-maps src/server.ts
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+ProtectSystem=strict
+ReadWritePaths=${MALEO_STATE} /run/maleocloud
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now maleod.service gungnir.service maleocloud-api.service
+
+log "waiting for the control plane"
+for attempt in $(seq 1 30); do
+  if curl -fsS http://127.0.0.1:8787/healthz >/dev/null 2>&1; then
+    break
+  fi
+  [[ $attempt -eq 30 ]] && warn "control plane did not become healthy; check: journalctl -u maleocloud-api -n 80"
+  sleep 2
+done
+
+cat <<SUMMARY
+
+MaleoCloud ${MALEO_VERSION} installed — region ${MALEO_REGION}
+
+  API        http://127.0.0.1:8787/healthz
+  Gungnir    /etc/maleocloud/Gungnirfile  (reload via maleo-gungnir-bridge)
+  Panel      $( [[ -d $MALEO_HOME/panel ]] && echo "built assets in $MALEO_HOME/panel" || echo "not built" )
+  Data       ${MALEO_STATE}
+
+Next steps
+  1. Set MALEO_BOOTSTRAP_PASSWORD in ${MALEO_ETC}/maleocloud.env
+     then: systemctl restart maleocloud-api
+  2. Point DNS for panel/api/maleocloud.id at this host and let Gungnir issue TLS.
+  3. Add Duitku credentials to enable gateway checkout (manual transfer works now).
+  4. Verify fingerprints: curl -sI https://panel.maleocloud.id | grep -i maleo
+
+Notes
+  - cgroup v2 must be mounted (/sys/fs/cgroup/cgroup.controllers). maleod refuses
+    to start with --require-cgroups otherwise; systemd nodes have it by default.
+  - This installer does not configure the VS Code extension or the CLI release
+    signing keys; both are published separately from the GitHub release.
+SUMMARY

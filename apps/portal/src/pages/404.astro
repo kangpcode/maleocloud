@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro'
+---
+
+<Base title="Not found" description="This MaleoCloud page does not exist." path="/404">
+  <section class="section" style="max-width: 520px; padding-top: 90px">
+    <span class="eyebrow">404</span>
+    <h2>This page is not served by Gungnir</h2>
+    <p class="muted" style="margin: 12px 0 20px">
+      The URL may have changed with a release. Try the platform overview, the pricing comparison, or open the panel.
+    </p>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap">
+      <a class="btn btn--primary" href="/">Platform overview</a>
+      <a class="btn btn--ghost" href="/docs">Documentation</a>
+    </div>
+  </section>
+</Base>

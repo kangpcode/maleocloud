@@ -1,0 +1,118 @@
+---
+import Base from '../layouts/Base.astro'
+
+const paths = [
+  {
+    title: 'Open source',
+    body: 'A public, actively maintained repository under an OSI-approved license, deployed on MaleoCloud.',
+    proof: ['Public GitHub/GitLab repository', 'Organic commit history', 'Live deployment on a maleo.app subdomain', 'License file detected automatically'],
+  },
+  {
+    title: 'Akademik & komunitas',
+    body: 'Students, campus organizations and technology communities building real projects.',
+    proof: ['KTM or institutional email (.ac.id / .edu)', 'Community profile or UKM letter', 'Non-commercial project scope', 'Re-verification every 6 months'],
+  },
+  {
+    title: 'Ekosistem Kangpcode',
+    body: 'Projects built openly with RuFast or Papastro — the frameworks this platform is tuned for.',
+    proof: ['Framework detected at build time', 'Public or educational usage', 'Attribution header preserved', 'Priority build cache included'],
+  },
+]
+
+const flow = [
+  ['Ajukan', 'Isi formulir Community di panel dan pilih salah satu jalur verifikasi.'],
+  ['Pemeriksaan otomatis', 'Sistem memeriksa repo, domain email institusi, dan header atribusi aplikasi.'],
+  ['Review admin', 'Antrean verifikasi ditangani Support & Billing Officer dengan bukti terlampir.'],
+  ['Aktivasi', 'Disetujui berarti resource naik otomatis: 2 vCPU, 2 GB RAM, 15 GB NVMe, 6 proyek always-on.'],
+]
+---
+
+<Base
+  title="Community program"
+  description="MaleoCloud Community: free verified hosting for open-source maintainers, students and RuFast/Papastro builders — 2 vCPU, 2 GB RAM, 15 GB NVMe and 6 always-on projects."
+  path="/community"
+>
+  <section class="section" style="padding-top: 56px">
+    <div class="section__head">
+      <span class="eyebrow">Free, but earned</span>
+      <h2>Community is stronger than Hobby — on purpose.</h2>
+      <p>
+        Community exists so open-source maintainers, students and framework builders can run real workloads without a
+        card. Verification keeps it from becoming a free tier for abuse: crypto mining, phishing, online gambling and
+        large commercial SaaS are out of scope.
+      </p>
+    </div>
+
+    <div class="cards">
+      <article class="card card--gold">
+        <h3>2 vCPU · 2 GB RAM</h3>
+        <p>Always-on projects, no idle sleep, priority build cache for RuFast and Papastro.</p>
+      </article>
+      <article class="card">
+        <h3>6 projects, 3 domains</h3>
+        <p>Custom domains with automatic SSL, 3 databases totalling 2 GB, weekly backups with retention 2.</p>
+      </article>
+      <article class="card">
+        <h3>Preview URLs</h3>
+        <p>Every branch can get an ephemeral preview URL — share work before it reaches production.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section__head">
+      <h2>Choose one verification path</h2>
+      <p>Satu jalur sudah cukup. Bukti yang diunggah disimpan terenkripsi dan hanya dibaca tim verifikasi.</p>
+    </div>
+    <div class="cards">
+      {paths.map((path) => (
+        <article class="card">
+          <h3>{path.title}</h3>
+          <p>{path.body}</p>
+          <ul>
+            {path.proof.map((item) => <li>{item}</li>)}
+          </ul>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section__head">
+      <h2>How the review runs</h2>
+    </div>
+    <div class="cards">
+      {flow.map(([step, body], index) => (
+        <article class="card">
+          <div class="card__icon">{index + 1}</div>
+          <h3>{step}</h3>
+          <p>{body}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section__head">
+      <h2>Kewajiban selama aktif</h2>
+    </div>
+    <div class="cards">
+      <article class="card">
+        <h3>Atribusi</h3>
+        <p>Pertahankan header <code>X-Powered-By: MaleoCloud</code> atau badge ringan “Powered by MaleoCloud”.</p>
+      </article>
+      <article class="card">
+        <h3>Non-komersial</h3>
+        <p>Proyek edukasi, komunitas, open-source, atau portofolio. SaaS komersial skala besar pindah ke Pro/Plus.</p>
+      </article>
+      <article class="card">
+        <h3>Re-verifikasi 6 bulan</h3>
+        <p>Satu klik perpanjangan selama syarat masih terpenuhi. Tanpa perpanjangan, resource turun ke Hobby.</p>
+      </article>
+    </div>
+    <div style="margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap">
+      <a class="btn btn--gold" href="/app/community">Ajukan lewat panel</a>
+      <a class="btn btn--ghost" href="/docs#community">Baca ketentuan lengkap</a>
+    </div>
+  </section>
+</Base>

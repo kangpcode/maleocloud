@@ -1,0 +1,289 @@
+---
+import Base from '../layouts/Base.astro'
+
+const plans = [
+  {
+    name: 'Hobby',
+    price: 'Rp 0',
+    note: 'belajar & eksperimen pribadi',
+    highlight: false,
+    specs: ['0.5 vCPU · 512 MB · 2 GB NVMe', '2 proyek (sleep saat idle 30 menit)', 'Subdomain *.maleo.app', '1 database 256 MB', 'Deploy dari CLI & IDE', 'Backup manual'],
+    cta: 'Start free',
+  },
+  {
+    name: 'Community',
+    price: 'Rp 0',
+    note: 'gratis dengan verifikasi',
+    highlight: true,
+    specs: ['2 vCPU · 2 GB · 15 GB NVMe', '6 proyek always-on', '3 domain + auto SSL', '3 database (2 GB total)', 'Priority build cache RuFast/Papastro', 'Preview URL per branch', 'Backup mingguan (retensi 2)'],
+    cta: 'Apply for Community',
+  },
+  {
+    name: 'Pro',
+    price: 'Rp 79.000',
+    note: 'per bulan, developer produksi',
+    highlight: false,
+    specs: ['2 vCPU · 4 GB · 40 GB NVMe', '15 proyek always-on', 'Domain tanpa batas', '10 database (15 GB)', 'Backup harian (retensi 7)', 'Email & tiket 24 jam'],
+    cta: 'Choose Pro',
+  },
+  {
+    name: 'Plus',
+    price: 'Rp 249.000',
+    note: 'per bulan, tim berkembang',
+    highlight: false,
+    specs: ['4 vCPU · 8 GB · 100 GB NVMe', '40 proyek always-on', 'Staging + team RBAC', '25 database (50 GB)', 'Dedicated build worker', 'Priority ticket 4 jam'],
+    cta: 'Choose Plus',
+  },
+  {
+    name: 'Enterprise',
+    price: 'Rp 1.499.000',
+    note: 'per bulan, misi kritis',
+    highlight: false,
+    specs: ['16+ vCPU · 32+ GB · 500 GB+', 'Dedicated IP & wildcard SSL', 'Isolated build cluster', 'Backup per jam, multi-region', '99.99% SLA + dedicated NOC shift', 'Private git & SSO'],
+    cta: 'Talk to us',
+  },
+  {
+    name: 'Custom',
+    price: 'Sesuai konfigurasi',
+    note: 'workload spesifik',
+    highlight: false,
+    href: '#custom',
+    specs: ['vCPU, RAM, NVMe, bandwidth lewat slider', 'Jumlah proyek & database kustom', 'Isolated build cluster opsional', 'SLA & kuota sesuai kontrak', 'Dedicated NOC shift opsional'],
+    cta: 'Hitung konfigurasi',
+  },
+]
+
+const rows = [
+  ['Proyek aktif', '2', '6', '15', '40', 'Unlimited'],
+  ['vCPU / RAM / NVMe', '0.5 / 512 MB / 2 GB', '2 / 2 GB / 15 GB', '2 / 4 GB / 40 GB', '4 / 8 GB / 100 GB', '16+ / 32+ GB / 500 GB+'],
+  ['Custom domain + SSL', 'Subdomain', '3 domain', 'Unlimited', 'Unlimited', 'Dedicated IP + wildcard'],
+  ['Database managed', '1 × 256 MB', '3 × 2 GB', '10 × 15 GB', '25 × 50 GB', 'Dedicated cluster'],
+  ['Build priority', 'Standar', 'Priority cache', 'Priority cache', 'Dedicated worker', 'Isolated cluster'],
+  ['Preview URL', 'Manual', 'Per branch', 'Per branch', 'Per branch + staging', 'Per branch + SSO'],
+  ['Backup', 'Manual', 'Mingguan (2)', 'Harian (7)', 'Harian (30)', 'Per jam + multi-region'],
+  ['Support', 'Forum', 'Priority community', 'Email 24 jam', 'Priority 4 jam', 'NOC shift + SLA'],
+]
+---
+
+<Base
+  title="Pricing"
+  description="MaleoCloud pricing: free Hobby, verified Community, Pro, Plus and Enterprise plans — plus a live custom resource calculator."
+  path="/pricing"
+>
+  <section class="section" style="padding-top: 56px">
+    <div class="section__head">
+      <span class="eyebrow">Transparent resource pricing</span>
+      <h2>Start free. Pay for the resources you actually use.</h2>
+      <p>
+        Every plan includes Gungnir, the control panel, deployments and preview URLs. Community is free but verified —
+        it is deliberately more powerful than Hobby so students, open-source maintainers and RuFast/Papastro builders
+        can ship real work.
+      </p>
+    </div>
+
+    <div class="cards pricing-grid" id="plan-grid" data-static="true">
+      {plans.map((plan) => (
+        <article class:list={['card', plan.highlight && 'card--gold']}>
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
+            <h3 style="font-size: 1.05rem">{plan.name}</h3>
+            {plan.highlight && <span class="mpill mpill--gold">Verified</span>}
+          </div>
+          <div style="font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; margin: 4px 0 2px">
+            {plan.price}
+          </div>
+          <p style="margin-bottom: 10px">{plan.note}</p>
+          <a class:list={['btn', plan.highlight ? 'btn--gold' : 'btn--ghost']} href={(plan as { href?: string }).href ?? '/app/billing'} style="width: 100%">
+            {plan.cta}
+          </a>
+          <ul style="margin-top: 14px">
+            {plan.specs.map((spec) => <li>{spec}</li>)}
+          </ul>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="section" id="compare">
+    <div class="section__head">
+      <h2>Full comparison</h2>
+      <p>Numbers below are the published plan limits enforced by the control plane and maleod.</p>
+    </div>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th>Hobby</th>
+            <th class="highlight">Community</th>
+            <th>Pro</th>
+            <th>Plus</th>
+            <th>Enterprise</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr>
+              {row.map((cell, index) => (
+                <td class={index === 2 ? 'highlight' : undefined}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" id="custom">
+    <div class="section__head">
+      <h2>Custom plan calculator</h2>
+      <p>
+        Move the sliders to size a dedicated workload. The estimate uses the same rate card the billing module applies
+        when a Superadmin converts a quote into a subscription.
+      </p>
+    </div>
+
+    <div class="calculator">
+      <div class="card">
+        <label class="calc-row" for="cpu"><span>vCPU</span><strong id="cpu-value" class="mono">4</strong></label>
+        <input class="slider" id="cpu" type="range" min="1" max="32" step="1" value="4" />
+
+        <label class="calc-row" for="ram"><span>RAM (GB)</span><strong id="ram-value" class="mono">8</strong></label>
+        <input class="slider" id="ram" type="range" min="1" max="128" step="1" value="8" />
+
+        <label class="calc-row" for="disk"><span>NVMe (GB)</span><strong id="disk-value" class="mono">100</strong></label>
+        <input class="slider" id="disk" type="range" min="10" max="2000" step="10" value="100" />
+
+        <label class="calc-row" for="bw"><span>Bandwidth (TB / bulan)</span><strong id="bw-value" class="mono">2</strong></label>
+        <input class="slider" id="bw" type="range" min="1" max="50" step="1" value="2" />
+      </div>
+
+      <div class="card card--gold">
+        <p class="muted" style="font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase">Estimasi bulanan</p>
+        <div class="calc-total" id="total">Rp 0</div>
+        <p class="muted" style="font-size: 12px; margin-top: 4px" id="annual">—</p>
+        <hr class="glass-line" style="margin: 14px 0" />
+        <div class="calc-row"><span>Platform base</span><span class="mono">Rp 39.000</span></div>
+        <div class="calc-row"><span>Compute</span><span class="mono" id="compute">—</span></div>
+        <div class="calc-row"><span>Storage</span><span class="mono" id="storage">—</span></div>
+        <div class="calc-row"><span>Bandwidth</span><span class="mono" id="egress">—</span></div>
+        <a class="btn btn--primary" href="/app/billing" style="width: 100%; margin-top: 16px">Request this configuration</a>
+        <p class="muted" style="font-size: 11px; margin-top: 10px">
+          Estimasi belum termasuk pajak. Konfigurasi final dikonfirmasi oleh tim sebelum invoice diterbitkan.
+        </p>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  const rateCard = { base: 39_000, vcpu: 25_000, ram: 12_000, diskPer10Gb: 3_000, bwPerTb: 15_000 }
+
+  const read = (id: string): number => Number((document.getElementById(id) as HTMLInputElement).value)
+  const rupiah = (value: number): string => `Rp ${Math.round(value).toLocaleString('id-ID')}`
+
+  function render(): void {
+    const cpu = read('cpu')
+    const ram = read('ram')
+    const disk = read('disk')
+    const bw = read('bw')
+
+    document.getElementById('cpu-value')!.textContent = String(cpu)
+    document.getElementById('ram-value')!.textContent = String(ram)
+    document.getElementById('disk-value')!.textContent = String(disk)
+    document.getElementById('bw-value')!.textContent = String(bw)
+
+    const compute = cpu * rateCard.vcpu + ram * rateCard.ram
+    const storage = (disk / 10) * rateCard.diskPer10Gb
+    const egress = bw * rateCard.bwPerTb
+    const total = rateCard.base + compute + storage + egress
+
+    document.getElementById('compute')!.textContent = rupiah(compute)
+    document.getElementById('storage')!.textContent = rupiah(storage)
+    document.getElementById('egress')!.textContent = rupiah(egress)
+    document.getElementById('total')!.textContent = rupiah(total)
+    document.getElementById('annual')!.textContent = `${rupiah(total * 12 * 0.9)} / tahun (hemat 10%)`
+  }
+
+  for (const id of ['cpu', 'ram', 'disk', 'bw']) {
+    document.getElementById(id)?.addEventListener('input', render)
+  }
+  render()
+</script>
+
+<script>
+  // Render the real plan catalogue from the control plane, falling back to the
+  // static copy above when the API is unreachable (offline build, no network).
+  (async () => {
+    const grid = document.getElementById('plan-grid')
+    if (!grid) return
+
+    const notes: Record<string, string> = {
+      hobby: 'belajar & eksperimen pribadi',
+      community: 'gratis dengan verifikasi',
+      pro: 'per bulan, developer produksi',
+      plus: 'per bulan, tim berkembang',
+      enterprise: 'per bulan, misi kritis',
+      custom: 'workload spesifik',
+    }
+    const ctas: Record<string, string> = {
+      hobby: 'Start free',
+      community: 'Apply for Community',
+      pro: 'Choose Pro',
+      plus: 'Choose Plus',
+      enterprise: 'Talk to us',
+      custom: 'Hitung konfigurasi',
+    }
+
+    const escape = (value: string): string =>
+      value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+    const formatPrice = (plan: any): string => {
+      if (plan.code === 'custom') return 'Sesuai konfigurasi'
+      if (Number(plan.price_idr) === 0) return 'Rp 0'
+      return `Rp ${Number(plan.price_idr).toLocaleString('id-ID')}`
+    }
+
+    try {
+      const response = await fetch('/api/v1/billing/plans', { headers: { accept: 'application/json' } })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const data = (await response.json()) as { plans?: any[] }
+      const plans = Array.isArray(data?.plans) ? data.plans : []
+      if (!plans.length) return
+
+      const html = plans
+        .map((plan) => {
+          const code = String(plan.code ?? '')
+          const name = escape(String(plan.name ?? code))
+          const badge = plan.badge ? escape(String(plan.badge)) : ''
+          const highlight = code === 'community'
+          const href = code === 'custom' ? '#custom' : '/app/billing'
+          const features = Array.isArray(plan.features) ? plan.features : []
+          const specs = features.map((spec) => `<li>${escape(String(spec))}</li>`).join('')
+          const note = notes[code] ?? String(plan.sla ?? '')
+          const cta = ctas[code] ?? 'Choose'
+          const price = formatPrice(plan)
+          const badgePill = badge
+            ? `<span class="mpill ${badge === 'Verified' ? 'mpill--gold' : ''}">${badge}</span>`
+            : ''
+          return `<article class="card ${highlight ? 'card--gold' : ''}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
+              <h3 style="font-size: 1.05rem">${name}</h3>
+              ${badgePill}
+            </div>
+            <div style="font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; margin: 4px 0 2px">
+              ${price}
+            </div>
+            <p style="margin-bottom: 10px">${escape(note)}</p>
+            <a class="btn ${highlight ? 'btn--gold' : 'btn--ghost'}" href="${href}" style="width: 100%">${escape(cta)}</a>
+            <ul style="margin-top: 14px">${specs}</ul>
+          </article>`
+        })
+        .join('')
+
+      grid.innerHTML = html
+      grid.removeAttribute('data-static')
+    } catch (error) {
+      // Keep the static fallback rendered in the markup.
+    }
+  })()
+</script>

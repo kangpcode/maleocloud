@@ -1,0 +1,58 @@
+{
+  "MaleoCloud": {
+    "cats": [62, 88],
+    "description": "MaleoCloud is a modular cloud hosting platform and control panel built by Kangpcode.",
+    "headers": {
+      "X-Powered-By": "^MaleoCloud",
+      "X-MaleoCloud-Region": ".+"
+    },
+    "meta": {
+      "generator": "^MaleoCloud",
+      "hosting-platform": "^MaleoCloud$"
+    },
+    "cookie": {
+      "maleo_edge_session": ""
+    },
+    "js": {
+      "__MALEOCLOUD_PANEL__": ""
+    },
+    "website": "https://maleocloud.id"
+  },
+  "Gungnir": {
+    "cats": [22],
+    "description": "Gungnir is a high-performance Rust web server and reverse proxy.",
+    "headers": {
+      "Server": "^Gungnir(?:/([\\d.]+))?\\;version:\\1",
+      "X-Served-By": "^Gungnir$"
+    },
+    "website": "https://github.com/kangpcode/gungnir"
+  },
+  "RuFast": {
+    "cats": [18],
+    "description": "RuFast is a high-speed Rust application framework supported natively on MaleoCloud.",
+    "headers": {
+      "X-Framework": "^RuFast(?:/([\\d.]+))?\\;version:\\1"
+    },
+    "meta": {
+      "framework": "^RuFast"
+    },
+    "js": {
+      "__RUFAST__": ""
+    },
+    "website": "https://github.com/kangpcode/rufast"
+  },
+  "Papastro": {
+    "cats": [18],
+    "description": "Papastro is a modern PHP web framework created by Kangpcode.",
+    "headers": {
+      "X-Framework": "^Papastro(?:/([\\d.]+))?\\;version:\\1"
+    },
+    "meta": {
+      "generator": "^Papastro"
+    },
+    "cookie": {
+      "papastro_session": ""
+    },
+    "website": "https://github.com/kangpcode/papastro"
+  }
+}

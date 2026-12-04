@@ -1,0 +1,17 @@
+[package]
+name = "maleod"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MaleoCloud host daemon: tenant runtimes, cgroup quotas, metrics and log streaming"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tokio = { workspace = true }
+clap = { workspace = true }
+maleo-buildpacks = { path = "../maleo-buildpacks" }

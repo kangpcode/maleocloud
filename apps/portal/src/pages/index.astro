@@ -1,0 +1,168 @@
+---
+import Base from '../layouts/Base.astro'
+
+const stack = [
+  {
+    title: 'Gungnir edge',
+    tone: '',
+    body: 'A Rust web server and reverse proxy replacing nginx, Apache, Caddy and Traefik in one binary.',
+    points: ['Automatic ACME TLS', 'HTTP/2 + HTTP/3, Brotli', 'Atomic config hot reload', 'Per-route rate limits'],
+  },
+  {
+    title: 'RuFast',
+    tone: 'card--gold',
+    body: 'First-class Rust framework support with persistent cargo caches and a tuned Gungnir upstream profile.',
+    points: ['Zero-config detection', '5× faster rebuilds', 'Per-route telemetry', 'One-click scaffold'],
+  },
+  {
+    title: 'Papastro',
+    tone: '',
+    body: 'Native PHP runtime with OPcache profiles, encrypted .env injection and clean routing without .htaccess.',
+    points: ['PHP 7.4 → 8.4 + FPM', 'Pre/post deploy migrations', 'Wildcard multi-tenant routing', 'Worker tuning GUI'],
+  },
+  {
+    title: 'Control panel',
+    tone: 'card--gold',
+    body: 'A Liquid Glass workspace for desktop command-center work and native-feeling mobile operations.',
+    points: ['Cmd+K command palette', 'Bottom sheets and pull-to-refresh', 'RBAC + immutable audit', 'PWA installable'],
+  },
+]
+---
+
+<Base
+  title="Hosting platform & control panel"
+  description="MaleoCloud is a modular hosting platform built on Gungnir, with first-class RuFast and Papastro support, a Liquid Glass control panel and 24/7 operations tooling."
+  path="/"
+>
+  <section class="hero">
+    <div>
+      <span class="eyebrow">
+        <span class="status-dot"></span>
+        Gungnir 0.9 · region id-bdg-1 · HTTP/2 + Brotli
+      </span>
+      <h1>Deploy every runtime behind <em>one control plane</em>.</h1>
+      <p class="hero__lede">
+        MaleoCloud pairs a Rust edge with a modular monolith core: projects, deployments, Gungnir routing, DNS,
+        databases, billing and a full internal operations suite — in a single coherent platform.
+      </p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href="/app/">
+          Open the panel
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </a>
+        <a class="btn btn--ghost" href="/pricing">See pricing</a>
+      </div>
+      <div class="hero__trust">
+        <span>Polyglot: Rust, PHP, Node, Python, Go, Java, .NET, Ruby, Docker</span>
+        <span>Zero mock metrics</span>
+        <span>RBAC + audit trail</span>
+      </div>
+    </div>
+
+    <div class="terminal" aria-label="CLI deploy example">
+      <div class="terminal__bar">
+        <span class="terminal__dot terminal__dot--gold"></span>
+        <span class="terminal__dot"></span>
+        <span class="terminal__dot terminal__dot--blue"></span>
+        <span class="terminal__title">~/apps/checkout — maleo</span>
+      </div>
+      <pre class="terminal__body"><span class="dim">$</span> maleo deploy --prod
+<span class="dim">→</span> framework detected   rufast (Cargo.toml)
+<span class="dim">→</span> artifact tree        d4f1c09a8e2b
+<span class="dim">→</span> build cache          target/ restored (5.1× faster)
+<span class="dim">→</span> health probe         GET /healthz 200 in 84ms
+<span class="ok">✓</span> atomic cutover      Gungnirfile 91af2c reloaded
+<span class="ok">✓</span> live               https://checkout-id.maleo.app
+<span class="dim">→</span> rollback available  maleo rollback dpl_9c31
+</pre>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section__head">
+      <h2>Built on four layers you can inspect</h2>
+      <p>
+        Every layer emits its own technology fingerprint, so Wappalyzer, BuiltWith and Netcraft can identify
+        MaleoCloud, Gungnir, RuFast and Papastro without guessing.
+      </p>
+    </div>
+    <div class="cards">
+      {stack.map((item) => (
+        <article class:list={['card', item.tone]}>
+          <div class="card__icon">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M4 7h16M4 12h16M4 17h10" stroke-linecap="round"></path>
+            </svg>
+          </div>
+          <h3>{item.title}</h3>
+          <p>{item.body}</p>
+          <ul>
+            {item.points.map((point) => <li>{point}</li>)}
+          </ul>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section__head">
+      <h2>From editor to production in seconds</h2>
+      <p>
+        Deploy from the CLI, the IDE extension or a git push. MaleoCloud stores content-addressed artifacts, probes
+        health, then swaps the Gungnir upstream without dropping a connection.
+      </p>
+    </div>
+    <div class="cards">
+      <article class="card">
+        <div class="card__icon">1</div>
+        <h3>Upload delta</h3>
+        <p>Files are hashed; only blobs the platform has never seen are transferred.</p>
+      </article>
+      <article class="card">
+        <div class="card__icon">2</div>
+        <h3>Detect &amp; build</h3>
+        <p>Polyglot detection picks the runtime, cache strategy and Gungnir profile automatically.</p>
+      </article>
+      <article class="card">
+        <div class="card__icon">3</div>
+        <h3>Probe health</h3>
+        <p>The new artifact must answer its health check before it can receive traffic.</p>
+      </article>
+      <article class="card card--gold">
+        <div class="card__icon">4</div>
+        <h3>Atomic cutover</h3>
+        <p>The route table flips, the Gungnirfile reloads, the old version drains and stays for rollback.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section__head">
+      <h2>Operations is not an afterthought</h2>
+      <p>
+        KPI scorecards, incident timelines, a Kanban board, 24/7 shift rosters with handover notes and manual
+        payment verification live in the same panel — with the same audit trail.
+      </p>
+    </div>
+    <div class="cards">
+      <article class="card">
+        <h3>KPI from real state</h3>
+        <p>Uptime, p95 latency, build success, MRR and churn are computed from incidents, deployments and invoices.</p>
+      </article>
+      <article class="card">
+        <h3>Status page wired in</h3>
+        <p>Marking an incident public updates the status page feed — no separate CMS, no copy-paste.</p>
+      </article>
+      <article class="card">
+        <h3>Shift handover</h3>
+        <p>Check-in timestamps and handover notes carry open issues across Pagi, Siang, Malam and on-call.</p>
+      </article>
+    </div>
+    <div style="margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap">
+      <a class="btn btn--primary" href="/app/ops">Open operations panel</a>
+      <a class="btn btn--ghost" href="/docs">Read the docs</a>
+    </div>
+  </section>
+</Base>
