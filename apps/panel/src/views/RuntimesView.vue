@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { Cpu, RefreshCw, ServerCog } from 'lucide-vue-next'
 import MCard from '@maleo/ui/components/MCard.vue'
 import MButton from '@maleo/ui/components/MButton.vue'
@@ -135,6 +136,9 @@ useRefresh(load)
         </p>
       </div>
       <div class="page-head__actions">
+        <RouterLink to="/ops/nodes">
+          <MButton size="sm" variant="ghost"><template #icon><ServerCog :size="14" /></template> Nodes &amp; Daemon</MButton>
+        </RouterLink>
         <MButton variant="secondary" size="sm" :loading="loading" @click="load">
           <template #icon><RefreshCw :size="14" /></template>
           Refresh

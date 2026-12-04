@@ -34,9 +34,22 @@ interface Revenue {
   pendingManual: number
 }
 
+interface Invoice {
+  id: string
+  number: string
+  status: string
+  amount_idr: number
+  unique_code: number
+  plan_code: string
+  org_name: string
+  user_email: string
+  created_at: string
+}
+
 const ui = useUi()
 const revenue = ref<Revenue | null>(null)
 const proofs = ref<Proof[]>([])
+const invoices = ref<Invoice[]>([])
 const loading = ref(true)
 const error = ref('')
 const busy = ref(false)
@@ -48,12 +61,14 @@ const note = ref('')
 async function load(): Promise<void> {
   loading.value = true
   try {
-    const [revenueResult, queue] = await Promise.all([
+    const [revenueResult, queue, invoiceList] = await Promise.all([
       api<Revenue>('/api/v1/billing/revenue'),
       api<{ proofs: Proof[] }>('/api/v1/billing/queue'),
+      api<{ invoices: Invoice[] }>('/api/v1/billing/invoices'),
     ])
     revenue.value = revenueResult
     proofs.value = queue.proofs
+    invoices.value = invoiceList.invoices
     error.value = ''
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Unable to load finance data'
@@ -167,6 +182,32 @@ useRefresh(load)
         </div>
       </MCard>
     </div>
+
+    <MCard title="Recent invoices" subtitle="Latest 100 across all tenants" flush>
+      <div class="table-wrap">
+        <table class="lg">
+          <thead>
+            <tr><th>Number</th><th>Organization</th><th>Plan</th><th>Amount</th><th>Status</th><th>Receipt</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="inv in invoices" :key="inv.id">
+              <td data-label="Number"><span class="mono tiny">{{ inv.number }}</span></td>
+              <td data-label="Organization"><span class="small">{{ inv.org_name }}</span><div class="tiny faint">{{ inv.user_email }}</div></td>
+              <td data-label="Plan"><span class="chip">{{ inv.plan_code }}</span></td>
+              <td data-label="Amount"><span class="mono small">{{ money(inv.amount_idr + inv.unique_code) }}</span></td>
+              <td data-label="Status"><span class="chip" :class="inv.status === 'paid' ? 'ok' : ''">{{ inv.status }}</span></td>
+              <td data-label="Receipt">
+                <a v-if="inv.status === 'paid'" :href="`/api/v1/billing/invoices/${inv.id}/receipt`" target="_blank" rel="noopener">
+                  <MButton size="sm" variant="ghost">PDF</MButton>
+                </a>
+                <span v-else class="tiny faint">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <MEmpty v-if="!invoices.length" compact title="No invoices yet" description="Invoices appear here once a subscription is checked out." />
+    </MCard>
 
     <MSheet :open="reviewOpen" :title="decision === 'approve' ? 'Approve transfer' : 'Reject transfer'" :subtitle="activeProof?.invoice_number" @close="reviewOpen = false">
       <div class="stack-sm">

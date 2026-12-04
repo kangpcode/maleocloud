@@ -13,7 +13,7 @@ import {
   taskUpdateSchema,
   timelineSchema,
 } from '@maleo/shared-types'
-import { all, nowIso, one, run } from '../db/index.ts'
+import { all, nowIso, one, run, tx } from '../db/index.ts'
 import { authenticate, assertCsrf, requireInternal, requirePermission } from '../auth/context.ts'
 import { AppError, notFound, parse } from '../lib/errors.ts'
 import { newId } from '../lib/ids.ts'
@@ -192,6 +192,90 @@ export function registerOpsRoutes(app: FastifyInstance): void {
   /* ---------------------------------------------------------------------- */
   /* Nodes & runtime daemon management                                      */
   /* ---------------------------------------------------------------------- */
+
+  app.post('/api/v1/ops/nodes', async (request, reply) => {
+    const context = authenticate(request)
+    assertCsrf(request, context)
+    requirePermission(context, 'node:manage')
+    const payload = parse(
+      z.object({
+        name: z.string().trim().min(2).max(60),
+        region: z.string().trim().min(2).max(40),
+        address: z.string().trim().min(3).max(120),
+        role: z.enum(['runtime', 'build', 'edge', 'db']).default('runtime'),
+        capacityVcpu: z.number().min(0).max(1024).default(0),
+        capacityRamMb: z.number().int().min(0).default(0),
+      }),
+      request.body,
+    )
+    const id = newId('nod')
+    run(
+      `INSERT INTO hosting_nodes (id, name, region, address, status, role, capacity_vcpu, capacity_ram_mb)
+       VALUES (?, ?, ?, ?, 'unknown', ?, ?, ?)`,
+      id,
+      payload.name,
+      payload.region,
+      payload.address,
+      payload.role,
+      payload.capacityVcpu,
+      payload.capacityRamMb,
+    )
+    audit({ actorId: context.user.id, action: 'node.create', targetType: 'node', targetId: id, meta: payload, ip: request.ip })
+    emit('node.created', { nodeId: id, name: payload.name })
+    reply.status(201)
+    return { node: one('SELECT * FROM hosting_nodes WHERE id = ?', id) }
+  })
+
+  app.patch('/api/v1/ops/nodes/:nodeId', async (request) => {
+    const context = authenticate(request)
+    assertCsrf(request, context)
+    requirePermission(context, 'node:manage')
+    const { nodeId } = request.params as { nodeId: string }
+    const existing = one<Record<string, unknown>>('SELECT * FROM hosting_nodes WHERE id = ?', nodeId)
+    if (!existing) throw notFound('Node')
+    const payload = parse(
+      z.object({
+        name: z.string().trim().min(2).max(60).optional(),
+        region: z.string().trim().min(2).max(40).optional(),
+        address: z.string().trim().min(3).max(120).optional(),
+        role: z.enum(['runtime', 'build', 'edge', 'db']).optional(),
+        capacityVcpu: z.number().min(0).max(1024).optional(),
+        capacityRamMb: z.number().int().min(0).optional(),
+        status: z.enum(['online', 'degraded', 'offline', 'unknown']).optional(),
+      }),
+      request.body,
+    )
+    run(
+      `UPDATE hosting_nodes
+          SET name = ?, region = ?, address = ?, role = ?, capacity_vcpu = ?, capacity_ram_mb = ?, status = ?
+        WHERE id = ?`,
+      payload.name ?? existing.name,
+      payload.region ?? existing.region,
+      payload.address ?? existing.address,
+      payload.role ?? existing.role,
+      payload.capacityVcpu ?? existing.capacity_vcpu,
+      payload.capacityRamMb ?? existing.capacity_ram_mb,
+      payload.status ?? existing.status,
+      nodeId,
+    )
+    audit({ actorId: context.user.id, action: 'node.update', targetType: 'node', targetId: nodeId, meta: payload, ip: request.ip })
+    emit('node.updated', { nodeId })
+    return { node: one('SELECT * FROM hosting_nodes WHERE id = ?', nodeId) }
+  })
+
+  app.delete('/api/v1/ops/nodes/:nodeId', async (request) => {
+    const context = authenticate(request)
+    assertCsrf(request, context)
+    requirePermission(context, 'node:manage')
+    const { nodeId } = request.params as { nodeId: string }
+    const node = one<{ id: string }>('SELECT id FROM hosting_nodes WHERE id = ?', nodeId)
+    if (!node) throw notFound('Node')
+    run('UPDATE hosting_projects SET node_id = NULL, updated_at = ? WHERE node_id = ?', nowIso(), nodeId)
+    run('DELETE FROM hosting_nodes WHERE id = ?', nodeId)
+    audit({ actorId: context.user.id, action: 'node.delete', targetType: 'node', targetId: nodeId, ip: request.ip })
+    emit('node.deleted', { nodeId })
+    return { ok: true }
+  })
 
   app.get('/api/v1/ops/daemon', async (request) => {
     const context = authenticate(request)

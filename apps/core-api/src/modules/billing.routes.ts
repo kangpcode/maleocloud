@@ -550,11 +550,10 @@ export function registerBillingRoutes(app: FastifyInstance): void {
     requirePermission(context, 'ops:finance')
     const rows = all<Record<string, unknown>>(
       `SELECT i.id, i.number, i.status, i.amount_idr, i.unique_code, i.created_at,
-              s.plan_code, o.name AS org_name, u.email AS user_email
+              i.plan_code, o.name AS org_name, u.email AS user_email
          FROM billing_invoices i
-         JOIN billing_subscriptions s ON s.id = i.subscription_id
-         JOIN identity_orgs o ON o.id = s.org_id
-         JOIN identity_users u ON u.id = o.owner_id
+         JOIN identity_orgs o ON o.id = i.org_id
+         JOIN identity_users u ON u.id = i.user_id
         ORDER BY i.created_at DESC
         LIMIT 100`,
     )

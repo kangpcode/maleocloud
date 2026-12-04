@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ArrowLeftRight, CalendarClock, LogIn, LogOut, NotebookPen, Plus } from 'lucide-vue-next'
+import { ArrowLeftRight, CalendarClock, LogIn, LogOut, NotebookPen, Plus, Trash2 } from 'lucide-vue-next'
 import MCard from '@maleo/ui/components/MCard.vue'
 import MButton from '@maleo/ui/components/MButton.vue'
 import MField from '@maleo/ui/components/MField.vue'
@@ -164,6 +164,11 @@ async function reviewSwap(swap: Swap, decision: 'approve' | 'reject'): Promise<v
   await run(() => api(`/api/v1/ops/shifts/swap/${swap.id}/review`, { body: { decision } }), `Swap ${decision}d`)
 }
 
+async function removeShift(schedule: Schedule): Promise<void> {
+  if (!window.confirm(`Delete the ${schedule.template_name} shift for ${schedule.user_name} on ${schedule.date}?`)) return
+  await run(() => api(`/api/v1/ops/shifts/${schedule.id}`, { method: 'DELETE' }), 'Shift deleted')
+}
+
 function openHandover(schedule: Schedule): void {
   handoverSchedule.value = schedule.id
   handoverBody.value = ''
@@ -188,7 +193,7 @@ useRefresh(load)
         <p>Pagi, Siang, Malam and on-call backup. Check-ins feed incident routing; handovers carry open issues forward.</p>
       </div>
       <div class="page-head__actions">
-        <MButton size="sm" variant="secondary" @click="load">Refresh</MButton>
+        <MButton size="sm" variant="secondary" :loading="loading" @click="load">Refresh</MButton>
         <MButton size="sm" @click="assignOpen = true">
           <template #icon><Plus :size="14" /></template>
           Assign shift
@@ -240,6 +245,9 @@ useRefresh(load)
               </MButton>
               <MButton size="sm" variant="ghost" title="Request swap" @click="openSwap(schedule)">
                 <ArrowLeftRight :size="13" />
+              </MButton>
+              <MButton size="sm" variant="ghost" title="Delete shift" @click="removeShift(schedule)">
+                <Trash2 :size="13" />
               </MButton>
             </div>
           </div>

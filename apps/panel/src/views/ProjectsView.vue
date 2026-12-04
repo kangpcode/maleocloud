@@ -125,6 +125,7 @@ useRefresh(load)
         </p>
       </div>
       <div class="page-head__actions">
+        <input v-model="query" class="input search-mini" placeholder="Search projects…" aria-label="Search projects" />
         <MButton size="sm" :disabled="limitReached" @click="createOpen = true">
           <template #icon><Plus :size="15" /></template>
           New project

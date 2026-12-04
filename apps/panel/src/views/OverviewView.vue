@@ -23,7 +23,7 @@ import MSheet from '@maleo/ui/components/MSheet.vue'
 import MField from '@maleo/ui/components/MField.vue'
 import MSparkline from '@maleo/ui/components/MSparkline.vue'
 import { api, ApiError } from '../api.ts'
-import { FRAMEWORK_LABELS, SUPPORTED_FRAMEWORKS, type Framework } from '@maleo/shared-types'
+import { FRAMEWORK_LABELS, SUPPORTED_FRAMEWORKS } from '@maleo/shared-types'
 import { money, percent, timeAgo } from '../format.ts'
 import { useAuth, useUi } from '../stores.ts'
 import { useRefresh } from '../refresh.ts'
@@ -86,7 +86,8 @@ const platformStats = ref<{ gungnirRoutes: number; projects: number; gungnirfile
 
 const createOpen = ref(false)
 const newName = ref('')
-const newFramework = ref<Framework>('rufast')
+const newFramework = ref<string>('autodetect')
+const newRepo = ref('')
 const creating = ref(false)
 const createError = ref('')
 
@@ -117,6 +118,7 @@ const deploymentTotal = computed(() => deployments.value.reduce((sum, row) => su
 const deploymentReady = computed(() => deployments.value.find((row) => row.status === 'ready')?.total ?? 0)
 
 const frameworks = SUPPORTED_FRAMEWORKS.map((code) => ({ code, label: FRAMEWORK_LABELS[code] }))
+const frameworkOptions = [{ code: 'autodetect', label: 'Auto-detect (recommended)' }, ...frameworks, { code: 'other', label: 'Other / custom…' }]
 
 async function load(): Promise<void> {
   loading.value = true
@@ -181,11 +183,13 @@ async function createProject(): Promise<void> {
   creating.value = true
   createError.value = ''
   try {
-    const result = await api<{ project: Project }>('/api/v1/projects', {
-      body: { name: newName.value.trim(), framework: newFramework.value },
-    })
+    const body: Record<string, unknown> = { name: newName.value.trim(), framework: newFramework.value }
+    if (newFramework.value === 'other') body.customFramework = 'custom'
+    if (newRepo.value.trim()) body.repository = newRepo.value.trim()
+    const result = await api<{ project: Project }>('/api/v1/projects', { body })
     createOpen.value = false
     newName.value = ''
+    newRepo.value = ''
     ui.toast('Project created', 'ok')
     await router.push(`/projects/${result.project.id}`)
   } catch (caught) {
@@ -479,12 +483,15 @@ useRefresh(load)
         <MField label="Project name" for-id="pname">
           <input id="pname" v-model="newName" class="input" placeholder="api-production" @keyup.enter="createProject" />
         </MField>
-        <MField label="Framework" for-id="pfw" hint="RuFast and Papastro get priority build caching">
+        <MField label="Framework" for-id="pfw" hint="Auto-detect inspects the first artifact; RuFast and Papastro get priority caching">
           <select id="pfw" v-model="newFramework" class="select">
-            <option v-for="framework in frameworks" :key="framework.code" :value="framework.code">
+            <option v-for="framework in frameworkOptions" :key="framework.code" :value="framework.code">
               {{ framework.label }}
             </option>
           </select>
+        </MField>
+        <MField label="Git repository (optional)" for-id="prepo" hint="Files are imported automatically from the default branch">
+          <input id="prepo" v-model="newRepo" class="input mono" placeholder="kangpcode/checkout-api" />
         </MField>
         <p v-if="createError" class="alert alert--error">{{ createError }}</p>
       </div>
