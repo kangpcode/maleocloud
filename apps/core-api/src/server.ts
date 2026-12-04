@@ -198,10 +198,24 @@ app.setNotFoundHandler((request, reply) => {
 /* Bootstrap                                                                  */
 /* -------------------------------------------------------------------------- */
 
-migrate()
-seedReference()
-ensureBootstrapUser()
-registerBillingEvents()
+// Any unhandled rejection must never take the process down: log and continue.
+process.on('unhandledRejection', (reason) => {
+  logger.error('unhandled rejection', { reason: reason instanceof Error ? reason.message : String(reason) })
+})
+process.on('uncaughtException', (error) => {
+  logger.error('uncaught exception', { message: error.message, stack: error.stack?.split('\n').slice(0, 4).join(' | ') })
+  void shutdown('uncaughtException', 1)
+})
+
+try {
+  migrate()
+  seedReference()
+  ensureBootstrapUser()
+  registerBillingEvents()
+} catch (error) {
+  logger.error('bootstrap failed', { message: error instanceof Error ? error.message : String(error) })
+  process.exit(1)
+}
 
 registerSystemRoutes(app)
 registerAuthRoutes(app)
@@ -217,12 +231,24 @@ registerPlatformRoutes(app)
 registerMailRoutes(app)
 
 startMetrics()
-await drainOutbox()
+try {
+  await drainOutbox()
+} catch (error) {
+  logger.error('outbox drain failed', { message: error instanceof Error ? error.message : String(error) })
+}
 
 const sessionSweep = setInterval(pruneSessions, 60 * 60_000)
 sessionSweep.unref?.()
 
-await app.listen({ port: env.MALEO_API_PORT, host: '0.0.0.0' })
+try {
+  await app.listen({ port: env.MALEO_API_PORT, host: '0.0.0.0' })
+} catch (error) {
+  logger.error('failed to listen', {
+    port: env.MALEO_API_PORT,
+    message: error instanceof Error ? error.message : String(error),
+  })
+  process.exit(1)
+}
 logger.info('core-api listening', {
   port: env.MALEO_API_PORT,
   region: env.MALEO_REGION,
@@ -230,13 +256,17 @@ logger.info('core-api listening', {
   environment: env.NODE_ENV,
 })
 
-async function shutdown(signal: string): Promise<void> {
+async function shutdown(signal: string, code = 0): Promise<void> {
   logger.info('shutting down', { signal })
   clearInterval(limiterSweep)
   clearInterval(sessionSweep)
   stopMetrics()
-  await app.close()
-  process.exit(0)
+  try {
+    await app.close()
+  } catch {
+    /* ignore */
+  }
+  process.exit(code)
 }
 
 process.on('SIGTERM', () => void shutdown('SIGTERM'))
