@@ -84,7 +84,12 @@ function frameworkLabel(code: string): string {
 async function load(): Promise<void> {
   loading.value = true
   try {
-    data.value = await api<Payload>('/api/v1/marketplace')
+    const [marketplace, upstream] = await Promise.all([
+      api<Payload>('/api/v1/marketplace'),
+      api<Catalog>('/api/v1/system/catalog').catch(() => null),
+    ])
+    data.value = marketplace
+    catalog.value = upstream
     error.value = ''
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Unable to load the marketplace'
