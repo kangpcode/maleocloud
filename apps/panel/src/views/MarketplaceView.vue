@@ -38,9 +38,23 @@ interface InstallResult {
   previewPath: string
 }
 
+interface CatalogFamily {
+  language: string
+  label: string
+  versions: string[]
+  note: string
+  source: string
+}
+interface Catalog {
+  source: string
+  count: number
+  families: CatalogFamily[]
+}
+
 const router = useRouter()
 const ui = useUi()
 const data = ref<Payload | null>(null)
+const catalog = ref<Catalog | null>(null)
 const loading = ref(true)
 const error = ref('')
 const busy = ref('')
