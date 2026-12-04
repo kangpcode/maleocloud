@@ -18,8 +18,8 @@ CREATE SCHEMA IF NOT EXISTS system;
 
 CREATE TABLE IF NOT EXISTS identity.roles (
   code TEXT PRIMARY KEY,
-  label TEXT NOT NULL,
-  internal BOOLEAN NOT NULL DEFAULT FALSE
+  name TEXT NOT NULL,
+  scope TEXT NOT NULL CHECK (scope IN ('internal', 'customer'))
 );
 
 CREATE TABLE IF NOT EXISTS identity.permissions (
@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS identity.sessions (
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON identity.sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON identity.sessions (expires_at);
 
-CREATE TABLE IF NOT EXISTS identity.organizations (
+CREATE TABLE IF NOT EXISTS identity.orgs (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   slug TEXT NOT NULL UNIQUE,
@@ -70,8 +70,8 @@ CREATE TABLE IF NOT EXISTS identity.organizations (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS identity.organization_members (
-  org_id TEXT NOT NULL REFERENCES identity.organizations(id) ON DELETE CASCADE,
+CREATE TABLE IF NOT EXISTS identity.org_members (
+  org_id TEXT NOT NULL REFERENCES identity.orgs(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
   role_code TEXT NOT NULL REFERENCES identity.roles(code),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -154,7 +154,7 @@ CREATE TABLE IF NOT EXISTS billing.plans (
 
 CREATE TABLE IF NOT EXISTS billing.subscriptions (
   id TEXT PRIMARY KEY,
-  org_id TEXT NOT NULL REFERENCES identity.organizations(id) ON DELETE CASCADE,
+  org_id TEXT NOT NULL REFERENCES identity.orgs(id) ON DELETE CASCADE,
   plan_code TEXT NOT NULL REFERENCES billing.plans(code),
   status TEXT NOT NULL CHECK (status IN ('active', 'grace', 'suspended', 'cancelled')),
   period_start TIMESTAMPTZ NOT NULL,
@@ -167,7 +167,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_subscriptions_active ON billing.subscriptio
 CREATE TABLE IF NOT EXISTS billing.invoices (
   id TEXT PRIMARY KEY,
   number TEXT NOT NULL UNIQUE,
-  org_id TEXT NOT NULL REFERENCES identity.organizations(id) ON DELETE CASCADE,
+  org_id TEXT NOT NULL REFERENCES identity.orgs(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES identity.users(id),
   plan_code TEXT NOT NULL,
   amount_idr BIGINT NOT NULL,
@@ -202,7 +202,7 @@ CREATE TABLE IF NOT EXISTS billing.payment_transactions (
   UNIQUE (provider, provider_reference)
 );
 
-CREATE TABLE IF NOT EXISTS billing.manual_payment_proofs (
+CREATE TABLE IF NOT EXISTS billing.manual_proofs (
   id TEXT PRIMARY KEY,
   invoice_id TEXT NOT NULL REFERENCES billing.invoices(id) ON DELETE CASCADE,
   file_path TEXT NOT NULL,
@@ -218,7 +218,7 @@ CREATE TABLE IF NOT EXISTS billing.manual_payment_proofs (
   uploaded_by TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS idx_proofs_pending ON billing.manual_payment_proofs (created_at) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS idx_proofs_pending ON billing.manual_proofs (created_at) WHERE status = 'pending';
 
 CREATE TABLE IF NOT EXISTS billing.bank_accounts (
   id TEXT PRIMARY KEY,
@@ -240,7 +240,7 @@ CREATE TABLE IF NOT EXISTS billing.webhook_events (
 CREATE TABLE IF NOT EXISTS billing.community_verifications (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
-  org_id TEXT NOT NULL REFERENCES identity.organizations(id) ON DELETE CASCADE,
+  org_id TEXT NOT NULL REFERENCES identity.orgs(id) ON DELETE CASCADE,
   path TEXT NOT NULL CHECK (path IN ('open_source', 'academic', 'ecosystem')),
   repository_url TEXT,
   institution_email TEXT,
@@ -257,7 +257,7 @@ CREATE TABLE IF NOT EXISTS billing.community_verifications (
 );
 CREATE INDEX IF NOT EXISTS idx_community_queue ON billing.community_verifications (status, created_at);
 
-CREATE TABLE IF NOT EXISTS billing.custom_plan_quotes (
+CREATE TABLE IF NOT EXISTS billing.quotes (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
   vcpu INTEGER NOT NULL,
@@ -288,7 +288,7 @@ CREATE TABLE IF NOT EXISTS hosting.nodes (
 
 CREATE TABLE IF NOT EXISTS hosting.projects (
   id TEXT PRIMARY KEY,
-  org_id TEXT NOT NULL REFERENCES identity.organizations(id) ON DELETE CASCADE,
+  org_id TEXT NOT NULL REFERENCES identity.orgs(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   slug TEXT NOT NULL,
   framework TEXT NOT NULL DEFAULT 'static',
@@ -323,7 +323,7 @@ CREATE TABLE IF NOT EXISTS hosting.deployments (
 CREATE INDEX IF NOT EXISTS idx_deployments_project ON hosting.deployments (project_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_deployments_artifact ON hosting.deployments (artifact_hash);
 
-CREATE TABLE IF NOT EXISTS hosting.env_variables (
+CREATE TABLE IF NOT EXISTS hosting.env_vars (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES hosting.projects(id) ON DELETE CASCADE,
   environment TEXT NOT NULL,
@@ -334,7 +334,7 @@ CREATE TABLE IF NOT EXISTS hosting.env_variables (
   UNIQUE (project_id, environment, key)
 );
 
-CREATE TABLE IF NOT EXISTS hosting.gungnir_routes (
+CREATE TABLE IF NOT EXISTS hosting.routes (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES hosting.projects(id) ON DELETE CASCADE,
   hostname TEXT NOT NULL,
@@ -345,7 +345,7 @@ CREATE TABLE IF NOT EXISTS hosting.gungnir_routes (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (hostname, path_prefix)
 );
-CREATE INDEX IF NOT EXISTS idx_routes_deployment ON hosting.gungnir_routes (deployment_id);
+CREATE INDEX IF NOT EXISTS idx_routes_deployment ON hosting.routes (deployment_id);
 
 CREATE TABLE IF NOT EXISTS hosting.ssl_certificates (
   id TEXT PRIMARY KEY,
@@ -356,7 +356,7 @@ CREATE TABLE IF NOT EXISTS hosting.ssl_certificates (
   expires_at TIMESTAMPTZ
 );
 
-CREATE TABLE IF NOT EXISTS hosting.databases_instances (
+CREATE TABLE IF NOT EXISTS hosting.databases (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES hosting.projects(id) ON DELETE CASCADE,
   engine TEXT NOT NULL CHECK (engine IN ('sqlite', 'postgresql', 'mariadb', 'redis', 'mongodb')),

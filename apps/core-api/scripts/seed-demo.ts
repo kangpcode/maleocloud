@@ -146,6 +146,15 @@ ${input.body}
 }
 
 async function main(): Promise<void> {
+  // Zero-mock policy: the demo seed is a local development tool only. Refuse to
+  // run against production unless explicitly overridden with MALEO_ALLOW_DEMO_SEED=1.
+  if ((process.env.NODE_ENV ?? 'development') === 'production' && process.env.MALEO_ALLOW_DEMO_SEED !== '1') {
+    console.error(
+      'seed-demo refuses to run with NODE_ENV=production (zero mock/sample data policy).\n' +
+        'Set MALEO_ALLOW_DEMO_SEED=1 to override for a throwaway staging box.',
+    )
+    process.exit(1)
+  }
   migrate()
   seedReference()
   ensureBootstrapUser()
