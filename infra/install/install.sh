@@ -57,7 +57,7 @@ log "installing system packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl gnupg jq postgresql redis-server \
-  cgroup-tools libcap2-bin openssl >/dev/null
+  cgroup-tools libcap2-bin openssl git build-essential pkg-config libssl-dev >/dev/null
 
 log "creating service account and directories"
 if ! id "$MALEO_USER" >/dev/null 2>&1; then
@@ -99,6 +99,13 @@ if [[ -z "$repo" || ! -f "$repo/package.json" ]]; then
      && [[ -f "$tmp/maleocloud-src/package.json" ]]; then
     repo="$tmp/maleocloud-src"
   fi
+fi
+
+# Rust is needed to build the native components (gungnir, maleod, maleo).
+if ! command -v cargo >/dev/null 2>&1; then
+  log "installing Rust (rustup) for native components"
+  curl -sSf https://sh.rustup.rs | sh -s -- -y >/dev/null 2>&1 || true
+  [[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"
 fi
 
 # Gungnir from its own release (kangpcode/gungnir), else build from source.
