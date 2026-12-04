@@ -206,10 +206,14 @@ export async function importGitToProject(
     writeBuildLog(id, `no index.html at the artifact root — a native build is required for framework "${detection.framework}"`)
     let unitStarted = false
     try {
-      const plan = await maleodCall<{ command?: string }>('plan.build', { framework: detection.framework })
+      try {
+        const plan = await maleodCall<{ command?: string }>('plan.build', { files: manifest.map((file) => file.path) })
+        writeBuildLog(id, `maleod build plan: ${plan?.command ?? detection.buildCommand ?? 'n/a'}`)
+      } catch (error) {
+        writeBuildLog(id, `plan.build skipped: ${error instanceof Error ? error.message : String(error)}`)
+      }
       const port = upstreamPort(id)
       const command = serveCommand(detection.framework, detection.documentRoot, port)
-      writeBuildLog(id, `maleod build plan: ${plan?.command ?? detection.buildCommand ?? 'n/a'}`)
       writeBuildLog(id, `serve: ${command}`)
       await maleodCall('unit.start', {
         unit: id,
@@ -218,7 +222,7 @@ export async function importGitToProject(
         port,
         env: [],
         workdir: treeDir(tree.treeHash),
-      })
+      }, 120_000)
       unitStarted = true
       writeBuildLog(id, `maleod started unit ${id} on port ${port}`)
       const probe = await probeUpstream(id)
