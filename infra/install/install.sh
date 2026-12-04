@@ -85,17 +85,26 @@ log "installing Gungnir ${MALEO_GUNGNIR_VERSION}, maleod and maleo CLI"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 # Gungnir comes from its own release (kangpcode/gungnir); maleod/maleo from MaleoCloud.
-if curl -fsSL "$GUNGNIR_RELEASE/gungnir-linux-${ARCH}" -o "$tmp/gungnir"; then
+if curl -fsSL "$GUNGNIR_RELEASE/gungnir-linux-${ARCH}" -o "$tmp/gungnir" 2>/dev/null; then
   install -m 0755 "$tmp/gungnir" /usr/local/bin/gungnir
+elif command -v cargo >/dev/null 2>&1; then
+  log "building Gungnir ${MALEO_GUNGNIR_VERSION} from source"
+  git clone --depth 1 https://github.com/kangpcode/gungnir "$tmp/gungnir-src" 2>/dev/null \
+    && ( cd "$tmp/gungnir-src" && cargo build --release ) \
+    && install -m 0755 "$tmp/gungnir-src/target/release/gungnir" /usr/local/bin/gungnir \
+    || warn "Gungnir source build failed; build it manually from https://github.com/kangpcode/gungnir"
 else
-  warn "could not download Gungnir ${MALEO_GUNGNIR_VERSION}; build it from https://github.com/kangpcode/gungnir"
+  warn "Gungnir ${MALEO_GUNGNIR_VERSION} not installed; run: sudo bash infra/install/update-gungnir.sh"
 fi
 for binary in maleod maleo; do
-  curl -fsSL "$MALEO_RELEASE/${binary}-linux-${ARCH}" -o "$tmp/$binary"
-  install -m 0755 "$tmp/$binary" "/usr/local/bin/$binary"
+  if curl -fsSL "$MALEO_RELEASE/${binary}-linux-${ARCH}" -o "$tmp/$binary" 2>/dev/null; then
+    install -m 0755 "$tmp/$binary" "/usr/local/bin/$binary"
+  else
+    warn "could not download ${binary}; build from crates/ (cargo build --release -p ${binary})"
+  fi
 done
-setcap 'cap_net_bind_service=+ep' /usr/local/bin/gungnir
-setcap 'cap_kill,cap_dac_override=+ep' /usr/local/bin/maleod
+[[ -x /usr/local/bin/gungnir ]] && setcap 'cap_net_bind_service=+ep' /usr/local/bin/gungnir
+[[ -x /usr/local/bin/maleod ]] && setcap 'cap_kill,cap_dac_override=+ep' /usr/local/bin/maleod
 
 log "installing control plane, panel and portal"
 # Only treat this as a repo install when the script itself is a real file on

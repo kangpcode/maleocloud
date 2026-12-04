@@ -25,9 +25,27 @@ die()  { printf '\033[1;31m[maleo]\033[0m %s\n' "$*" >&2; exit 1; }
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-log "downloading Gungnir ${VERSION} (linux-${ARCH})"
-curl -fsSL "$RELEASE/gungnir-linux-${ARCH}" -o "$tmp/gungnir" || die "download failed; check the release assets"
-install -m 0755 "$tmp/gungnir" /usr/local/bin/gungnir
+log "installing Gungnir ${VERSION} (linux-${ARCH})"
+installed_ok=0
+if curl -fsSL "$RELEASE/gungnir-linux-${ARCH}" -o "$tmp/gungnir" 2>/dev/null; then
+  install -m 0755 "$tmp/gungnir" /usr/local/bin/gungnir
+  installed_ok=1
+else
+  warn "no release binary for ${VERSION}; building from source (requires Rust/cargo)"
+  if command -v cargo >/dev/null 2>&1; then
+    if git clone --depth 1 --branch "v${VERSION}" https://github.com/kangpcode/gungnir "$tmp/gungnir-src" 2>/dev/null \
+       || git clone --depth 1 https://github.com/kangpcode/gungnir "$tmp/gungnir-src"; then
+      ( cd "$tmp/gungnir-src" && cargo build --release )
+      install -m 0755 "$tmp/gungnir-src/target/release/gungnir" /usr/local/bin/gungnir
+      installed_ok=1
+    else
+      warn "clone failed; check network access to github.com"
+    fi
+  else
+    warn "cargo missing. Install Rust first: sudo bash infra/install/connect-maleod.sh"
+  fi
+fi
+[[ "$installed_ok" -eq 1 ]] || die "could not install Gungnir ${VERSION}"
 setcap 'cap_net_bind_service=+ep' /usr/local/bin/gungnir
 
 installed="$(/usr/local/bin/gungnir version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
