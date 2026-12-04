@@ -94,6 +94,7 @@ case "$OS_ID" in
 esac
 pkg_update() { case "$PKG" in apt) apt-get update -qq;; dnf) dnf -y update -q;; pacman) pacman -Sy --noconfirm;; apk) apk update;; esac; }
 pkg_install() { case "$PKG" in apt) apt-get install -y -qq "$@";; dnf) dnf -y install "$@";; pacman) pacman -S --noconfirm "$@";; apk) apk add "$@";; esac; }
+as_pg() { if command -v runuser >/dev/null 2>&1; then runuser -u postgres -- "$@"; elif command -v sudo >/dev/null 2>&1; then sudo -u postgres "$@"; else su -s /bin/sh postgres -c "$*"; fi; }
 log "detected OS: $OS_ID (package manager: $PKG)"
 
 ARCH="$(uname -m)"
@@ -230,10 +231,10 @@ for _ in $(seq 1 30); do pg_isready -q 2>/dev/null && break; sleep 1; done
 pg_isready -q 2>/dev/null || warn "PostgreSQL not ready — psql steps may fail (install/start manually)"
 
 log "preparing PostgreSQL role and database"
-if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='maleocloud'" | grep -q 1; then
+if ! as_pg psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='maleocloud'" | grep -q 1; then
   db_password="$(openssl rand -hex 24)"
-  sudo -u postgres psql -qc "CREATE ROLE maleocloud LOGIN PASSWORD '${db_password}'"
-  sudo -u postgres psql -qc "CREATE DATABASE maleocloud OWNER maleocloud"
+  as_pg psql -qc "CREATE ROLE maleocloud LOGIN PASSWORD '${db_password}'"
+  as_pg psql -qc "CREATE DATABASE maleocloud OWNER maleocloud"
   echo "$db_password" > "$MALEO_ETC/postgres.password"
   chmod 0600 "$MALEO_ETC/postgres.password"
 fi
