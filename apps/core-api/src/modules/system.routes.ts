@@ -277,6 +277,36 @@ export function registerSystemRoutes(app: FastifyInstance): void {
     return null
   })
 
+  /* ---------------------------------------------------------------------- */
+  /* Platform settings (Superadmin) — main domain, domains, fallback, region */
+  /* ---------------------------------------------------------------------- */
+
+  app.get('/api/v1/system/settings', async (request) => {
+    const context = authenticate(request)
+    requirePermission(context, 'platform:admin')
+    return getSettings()
+  })
+
+  app.put('/api/v1/system/settings', async (request) => {
+    const context = authenticate(request)
+    assertCsrf(request, context)
+    requirePermission(context, 'platform:admin')
+    const payload = parse(platformSettingsSchema, request.body)
+    const settings = updateSettings(payload)
+    const rendered = writeGungnirfile()
+    audit({
+      actorId: context.user.id,
+      actorEmail: context.user.email,
+      action: 'platform.settings.update',
+      targetType: 'platform',
+      targetId: 'settings',
+      meta: payload,
+      ip: request.ip,
+    })
+    emit('platform.settings.updated', { mainDomain: settings.mainDomain, region: settings.region })
+    return { settings, gungnirfileHash: rendered.hash, routeCount: rendered.routeCount }
+  })
+
   app.get('/api/v1/system/gungnirfile', async (request) => {
     const context = authenticate(request)
     requirePermission(context, 'gungnir:write')
