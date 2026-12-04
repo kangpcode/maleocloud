@@ -1,0 +1,166 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import { Save, RefreshCw, Globe, ShieldAlert } from 'lucide-vue-next'
+import MCard from '@maleo/ui/components/MCard.vue'
+import MButton from '@maleo/ui/components/MButton.vue'
+import MField from '@maleo/ui/components/MField.vue'
+import { api, ApiError } from '../api.ts'
+import { useUi } from '../stores.ts'
+import { useRefresh } from '../refresh.ts'
+
+interface Settings {
+  mainDomain: string
+  panelDomain: string
+  apiDomain: string
+  fallbackDomain: string
+  region: string
+  acmeEmail: string
+  updatedAt: string
+}
+
+const ui = useUi()
+const settings = reactive<Settings>({
+  mainDomain: '',
+  panelDomain: '',
+  apiDomain: '',
+  fallbackDomain: '',
+  region: '',
+  acmeEmail: '',
+  updatedAt: '',
+})
+const loading = ref(true)
+const saving = ref(false)
+const error = ref('')
+const result = ref<{ gungnirfileHash: string; routeCount: number } | null>(null)
+
+async function load(): Promise<void> {
+  loading.value = true
+  try {
+    const data = await api<Settings>('/api/v1/system/settings')
+    Object.assign(settings, data)
+    error.value = ''
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : 'Unable to load settings'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function save(): Promise<void> {
+  saving.value = true
+  error.value = ''
+  result.value = null
+  try {
+    const data = await api<{ settings: Settings; gungnirfileHash: string; routeCount: number }>(
+      '/api/v1/system/settings',
+      {
+        method: 'PUT',
+        body: {
+          mainDomain: settings.mainDomain.trim(),
+          panelDomain: settings.panelDomain.trim(),
+          apiDomain: settings.apiDomain.trim(),
+          fallbackDomain: settings.fallbackDomain.trim(),
+          region: settings.region.trim(),
+          acmeEmail: settings.acmeEmail.trim(),
+        },
+      },
+    )
+    Object.assign(settings, data.settings)
+    result.value = { gungnirfileHash: data.gungnirfileHash, routeCount: data.routeCount }
+    ui.toast('Platform settings saved and Gungnirfile regenerated', 'ok')
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : 'Could not save settings'
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(load)
+useRefresh(load)
+</script>
+
+<template>
+  <div class="stack">
+    <div class="page-head">
+      <div class="page-head__titles">
+        <h1>Platform Settings</h1>
+        <p>Superadmin control of the edge identity: main domain, service domains, fallback host and ACME contact.</p>
+      </div>
+      <div class="page-head__actions">
+        <MButton size="sm" variant="ghost" :loading="loading" @click="load">
+          <RefreshCw :size="14" /> Reload
+        </MButton>
+        <MButton size="sm" :loading="saving" @click="save">
+          <Save :size="14" /> Save &amp; regenerate
+        </MButton>
+      </div>
+    </div>
+
+    <div class="alert alert--info">
+      <ShieldAlert :size="16" />
+      Saving regenerates the live Gungnirfile and hot-reloads Gungnir (SIGHUP). The main domain is the canonical
+      portal host; the fallback domain serves a branded page for unmatched hosts.
+    </div>
+
+    <MCard v-if="error" class="pad">
+      <p class="alert alert--error">{{ error }}</p>
+    </MCard>
+
+    <MCard class="pad">
+      <div class="grid">
+        <MField label="Main domain" for-id="main-domain" hint="Canonical portal domain, e.g. maleocloud.id">
+          <input id="main-domain" v-model="settings.mainDomain" class="input mono" placeholder="maleocloud.id" />
+        </MField>
+        <MField label="Panel domain" for-id="panel-domain" hint="Control panel host">
+          <input id="panel-domain" v-model="settings.panelDomain" class="input mono" placeholder="panel.maleocloud.id" />
+        </MField>
+        <MField label="API domain" for-id="api-domain" hint="Control-plane API host">
+          <input id="api-domain" v-model="settings.apiDomain" class="input mono" placeholder="api.maleocloud.id" />
+        </MField>
+        <MField label="Fallback domain" for-id="fallback-domain" hint="Branded catch-all page for unmatched hosts">
+          <input id="fallback-domain" v-model="settings.fallbackDomain" class="input mono" placeholder="fallback.maleocloud.id" />
+        </MField>
+        <MField label="Region" for-id="region" hint="Edge region code, e.g. id-bdg-1">
+          <input id="region" v-model="settings.region" class="input mono" placeholder="id-bdg-1" />
+        </MField>
+        <MField label="ACME email" for-id="acme-email" hint="Let's Encrypt contact for auto-TLS">
+          <input id="acme-email" v-model="settings.acmeEmail" class="input" type="email" placeholder="ops@maleocloud.id" />
+        </MField>
+      </div>
+
+      <div v-if="result" class="result">
+        <Globe :size="15" />
+        Gungnirfile regenerated · {{ result.routeCount }} route(s) · hash
+        <code>{{ result.gungnirfileHash.slice(0, 12) }}</code>
+      </div>
+      <p v-if="settings.updatedAt" class="hint">Last updated {{ settings.updatedAt }}</p>
+    </MCard>
+  </div>
+</template>
+
+<style scoped>
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+.pad {
+  padding: 18px;
+}
+.result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: rgba(16, 185, 129, 0.1);
+  color: #065f46;
+  font-size: 13px;
+}
+.hint {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+</style>

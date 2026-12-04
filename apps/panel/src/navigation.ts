@@ -55,6 +55,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/ops/kpi', label: 'KPI Scorecard', icon: Gauge, section: 'Operations', internal: true },
   { to: '/ops/finance', label: 'Finance Ops', icon: Wallet, section: 'Operations', internal: true },
   { to: '/ops/community', label: 'Community Queue', icon: UserCheck, section: 'Operations', internal: true },
+  { to: '/ops/settings', label: 'Platform Settings', icon: Globe, section: 'Operations', internal: true, permission: 'platform:admin' },
 ]
 
 export const MOBILE_ITEMS: { to: string; label: string; icon: LucideIcon }[] = [

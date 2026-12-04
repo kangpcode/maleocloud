@@ -9,7 +9,7 @@
 # /opt/maleocloud. It never overwrites an existing /etc/maleocloud/maleocloud.env.
 set -Eeuo pipefail
 
-MALEO_VERSION="${MALEO_VERSION:-0.1.0}"
+MALEO_VERSION="${MALEO_VERSION:-0.2.0}"
 MALEO_RELEASE="${MALEO_RELEASE:-https://github.com/kangpcode/maleocloud/releases/download/v${MALEO_VERSION}}"
 MALEO_REGION="${MALEO_REGION:-$(cat /etc/maleocloud/region 2>/dev/null || echo id-bdg-1)}"
 MALEO_USER="maleocloud"
@@ -87,10 +87,16 @@ log "installing control plane, panel and portal"
 if [[ -d "$(dirname "$0")/../.." ]] && [[ -f "$(dirname "$0")/../../package.json" ]]; then
   repo="$(cd "$(dirname "$0")/../.." && pwd)"
   log "installing from repository at $repo"
-  ( cd "$repo" && npm ci --omit=dev --no-audit --no-fund && npm run build )
+  # Build needs devDependencies (vite/astro/vue-tsc/tsx), so install the full tree.
+  ( cd "$repo" && npm ci --no-audit --no-fund && npm run build )
   rsync -a --delete "$repo/apps/core-api/" "$MALEO_HOME/core-api/"
   rsync -a --delete "$repo/apps/panel/dist/" "$MALEO_HOME/panel/"
   rsync -a --delete "$repo/apps/portal/dist/" "$MALEO_HOME/portal/"
+  # Ship the workspace packages and hoisted node_modules so the control plane
+  # can resolve @maleo/shared-types and its runtime dependencies.
+  rsync -a --delete "$repo/packages/" "$MALEO_HOME/packages/"
+  rsync -a --delete "$repo/node_modules/" "$MALEO_HOME/node_modules/"
+  cp "$repo/package.json" "$MALEO_HOME/package.json"
 else
   curl -fsSL "$MALEO_RELEASE/maleocloud-${MALEO_VERSION}.tar.gz" -o "$tmp/maleo.tar.gz"
   tar -xzf "$tmp/maleo.tar.gz" -C "$MALEO_HOME"
@@ -123,6 +129,9 @@ MALEO_DB_PATH=${MALEO_STATE}/maleocloud.sqlite
 MALEO_ARTIFACT_ROOT=${MALEO_STATE}
 MALEO_MALEOD_SOCKET=/run/maleocloud/maleod.sock
 MALEO_GUNGNIRFILE=/etc/maleocloud/Gungnirfile
+MALEO_ACME_EMAIL=ops@maleocloud.id
+MALEO_GUNGNIR_PID=/run/maleocloud/gungnir.pid
+MALEO_GUNGNIR_CERT_DIR=/var/lib/gungnir/certs
 MALEO_BOOTSTRAP_EMAIL=founder@maleocloud.id
 # Set a password before first boot; the bootstrap user is created once.
 MALEO_BOOTSTRAP_PASSWORD=
@@ -200,7 +209,7 @@ User=${MALEO_USER}
 Group=${MALEO_USER}
 WorkingDirectory=${MALEO_HOME}/core-api
 EnvironmentFile=${MALEO_ETC}/maleocloud.env
-ExecStart=/usr/bin/node --enable-source-maps src/server.ts
+ExecStart=/usr/bin/node --experimental-strip-types --enable-source-maps src/server.ts
 Restart=always
 RestartSec=3
 LimitNOFILE=65535

@@ -274,7 +274,7 @@ useRefresh(load)
           <div v-if="!mailboxesFor(domain.id).length" class="tiny faint">No mailboxes yet.</div>
           <div v-for="box in mailboxesFor(domain.id)" :key="box.id" class="list-row">
             <div class="grow">
-              <div class="mono small">{{ box.local_part }}@{{ domain.domain }}</div>
+              <div class="mono small break">{{ box.local_part }}@{{ domain.domain }}</div>
               <div class="tiny faint">{{ box.quota_mb }} MB quota</div>
             </div>
             <MPill :status="box.status" />
@@ -289,7 +289,7 @@ useRefresh(load)
           <div v-if="!forwardersFor(domain.id).length" class="tiny faint">No forwarders yet.</div>
           <div v-for="row in forwardersFor(domain.id)" :key="row.id" class="list-row">
             <div class="grow">
-              <div class="mono small">{{ row.source }}@{{ domain.domain }}</div>
+              <div class="mono small break">{{ row.source }}@{{ domain.domain }}</div>
               <div class="tiny faint">→ {{ row.destination }}</div>
             </div>
             <MButton size="sm" variant="ghost" @click="remove(`/api/v1/mail/forwarders/${row.id}`, `forwarder ${row.source}`)">
@@ -386,6 +386,19 @@ useRefresh(load)
 </template>
 
 <style scoped>
+/* The domain card carries up to five header actions; let them wrap instead of
+   being clipped on narrow viewports. */
+:deep(.m-card__head) {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+:deep(.m-card__actions),
+:deep(.m-card__actions .row) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
 .mail-grid {
   display: grid;
   gap: 18px;

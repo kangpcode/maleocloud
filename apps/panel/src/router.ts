@@ -169,6 +169,17 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Community Queue', subtitle: 'Eligibility review with automated evidence', internal: true },
   },
   {
+    path: '/ops/settings',
+    name: 'ops-settings',
+    component: () => import('./views/PlatformSettingsView.vue'),
+    meta: {
+      title: 'Platform Settings',
+      subtitle: 'Main domain, service domains, fallback and ACME contact',
+      internal: true,
+      permission: 'platform:admin',
+    },
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('./views/NotFoundView.vue'),
