@@ -9,9 +9,12 @@ import {
   Globe,
   GitBranch,
   KeyRound,
+  Play,
   Plus,
   Rocket,
+  RotateCw,
   ScrollText,
+  Square,
   Trash2,
   Upload,
 } from 'lucide-vue-next'
@@ -152,6 +155,7 @@ const settingsName = ref('')
 const settingsRepository = ref('')
 
 const busy = ref(false)
+const runtime = ref<{ desiredState: string; connected: boolean; alwaysOn: boolean } | null>(null)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -175,6 +179,9 @@ async function load(): Promise<void> {
     records.value = result.dns.records
     settingsName.value = result.project.name
     settingsRepository.value = result.project.repository ?? ''
+    runtime.value = await api<{ desiredState: string; connected: boolean; alwaysOn: boolean }>(
+      `/api/v1/projects/${projectId.value}/runtime/status`,
+    ).catch(() => null)
     recordZone.value ||= result.dns.zones[0]?.id ?? ''
     error.value = ''
   } catch (caught) {
@@ -203,6 +210,12 @@ async function importGit(): Promise<void> {
   await action(async () => {
     await api(`/api/v1/projects/${projectId.value}/import-git`, { method: 'POST', body: {} })
   }, 'Importing files from Git…')
+}
+
+async function doRuntime(act: 'start' | 'stop' | 'restart'): Promise<void> {
+  await action(async () => {
+    await api(`/api/v1/projects/${projectId.value}/runtime/${act}`, { method: 'POST', body: {} })
+  }, `Runtime ${act} requested`)
 }
 
 async function sha256(text: string): Promise<string> {
@@ -497,6 +510,33 @@ useRefresh(load)
         </p>
       </div>
       <div class="page-head__actions">
+        <MPill
+          v-if="runtime"
+          :status="runtime.desiredState === 'running' ? 'active' : 'draft'"
+          :label="runtime.desiredState === 'running' ? (runtime.connected ? 'running' : 'queued') : 'stopped'"
+        />
+        <MButton
+          v-if="runtime && runtime.desiredState !== 'running'"
+          size="sm"
+          :loading="busy"
+          @click="doRuntime('start')"
+        >
+          <template #icon><Play :size="14" /></template>
+          Start
+        </MButton>
+        <MButton
+          v-if="runtime && runtime.desiredState === 'running'"
+          size="sm"
+          variant="secondary"
+          :loading="busy"
+          @click="doRuntime('stop')"
+        >
+          <template #icon><Square :size="14" /></template>
+          Stop
+        </MButton>
+        <MButton v-if="runtime" size="sm" variant="ghost" :loading="busy" @click="doRuntime('restart')">
+          <template #icon><RotateCw :size="14" /></template>
+        </MButton>
         <MButton v-if="project?.repository" variant="secondary" size="sm" :loading="busy" @click="importGit">
           <template #icon><GitBranch :size="14" /></template>
           Import from Git
