@@ -1,4 +1,4 @@
-import type { AuthUser, Deployment, DeploymentFile, DeploymentResult, DeviceCode, Project } from './types.ts'
+import type { AuthUser, Deployment, DeploymentFile, DeploymentResult, DeviceCode, Project } from './types'
 
 export class MaleoApiError extends Error {
   readonly status: number

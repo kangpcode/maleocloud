@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import * as vscode from 'vscode'
-import type { DeploymentFile } from './types.ts'
+import type { DeploymentFile } from './types'
 
 /**
  * Files are uploaded as UTF-8 text: the control-plane deployment API accepts

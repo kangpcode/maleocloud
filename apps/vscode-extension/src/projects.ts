@@ -1,5 +1,5 @@
 import * as vscode from 'vscode'
-import type { Deployment, Project } from './types.ts'
+import type { Deployment, Project } from './types'
 
 export type TreeNode = ProjectNode | DeploymentNode | SignInNode
 
