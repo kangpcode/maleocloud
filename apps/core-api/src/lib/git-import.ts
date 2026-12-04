@@ -12,7 +12,9 @@ import { audit } from './audit.ts'
 import { emit } from './events.ts'
 import { logPath, readManifest, storeTree, treeDir, writeBuildLog, type IncomingFile } from './artifacts.ts'
 import { detectFramework, detectionSummary } from './framework-detect.ts'
-import { writeGungnirfile } from './gungnirfile.ts'
+import { writeGungnirfile, upstreamPort } from './gungnirfile.ts'
+import { maleodCall } from './maleod.ts'
+import { serveCommand, probeUpstream } from './serve.ts'
 import { env } from '../env.ts'
 import type { ProjectRow } from '../modules/projects.routes.ts'
 import type { DeploymentRow } from '../modules/deployments.routes.ts'
@@ -202,9 +204,41 @@ export async function importGitToProject(
   const notes: string[] = []
   if (!entryIndex) {
     writeBuildLog(id, `no index.html at the artifact root — a native build is required for framework "${detection.framework}"`)
-    writeBuildLog(id, 'build runner unavailable: maleod is not reachable on this control-plane host')
-    status = 'failed'
-    notes.push('maleod_required')
+    let unitStarted = false
+    try {
+      const plan = await maleodCall<{ command?: string }>('plan.build', { framework: detection.framework })
+      const port = upstreamPort(id)
+      const command = serveCommand(detection.framework, detection.documentRoot, port)
+      writeBuildLog(id, `maleod build plan: ${plan?.command ?? detection.buildCommand ?? 'n/a'}`)
+      writeBuildLog(id, `serve: ${command}`)
+      await maleodCall('unit.start', {
+        unit: id,
+        command: 'sh',
+        args: ['-c', command],
+        port,
+        env: [],
+        workdir: treeDir(tree.treeHash),
+      })
+      unitStarted = true
+      writeBuildLog(id, `maleod started unit ${id} on port ${port}`)
+      const probe = await probeUpstream(id)
+      writeBuildLog(id, `health probe GET /preview/${id}/ -> ${probe.status} in ${probe.latencyMs}ms ${probe.ok ? 'OK' : 'FAILED'}`)
+      if (!probe.ok) {
+        status = 'failed'
+        notes.push('health_probe_failed')
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      writeBuildLog(id, `maleod build failed: ${message}`)
+      if (unitStarted) {
+        status = 'failed'
+        notes.push('maleod_build_failed')
+      } else {
+        writeBuildLog(id, 'connect it with: sudo bash infra/install/connect-maleod.sh')
+        status = 'queued'
+        notes.push('maleod_required')
+      }
+    }
   } else {
     const probe = await probePreview(id)
     writeBuildLog(id, `health probe GET /preview/${id}/ -> ${probe.status} in ${probe.latencyMs}ms ${probe.ok ? 'OK' : 'FAILED'}`)
