@@ -74,6 +74,7 @@ const uploading = ref(false)
 
 const expanded = ref<Set<string>>(new Set())
 const openFile = ref<ProjectFile | null>(null)
+const editingArtifact = ref(false)
 const content = ref('')
 const original = ref('')
 const saving = ref(false)
@@ -182,6 +183,7 @@ async function load(): Promise<void> {
 
 async function open(file: ProjectFile): Promise<void> {
   openFile.value = file
+  editingArtifact.value = false
   editorError.value = ''
   if (!isText(file)) {
     content.value = ''
@@ -204,14 +206,61 @@ async function open(file: ProjectFile): Promise<void> {
 
 function closeEditor(): void {
   openFile.value = null
+  editingArtifact.value = false
   content.value = ''
   original.value = ''
+}
+
+// Open a read-only imported (Git) file in the editor. Saving forks it into an
+// editable project file with the same path.
+async function openArtifact(file: ArtifactFile): Promise<void> {
+  editingArtifact.value = true
+  editorError.value = ''
+  editorLoading.value = true
+  content.value = ''
+  original.value = ''
+  openFile.value = {
+    id: '',
+    project_id: projectId.value,
+    path: file.path,
+    mime: 'text/plain',
+    size_bytes: file.size,
+    sha256: file.sha256,
+    created_at: '',
+    updated_at: '',
+  }
+  try {
+    const response = await fetch(`/api/v1/projects/${projectId.value}/artifact-files/${file.path}`, {
+      credentials: 'include',
+    })
+    if (!response.ok) throw new ApiError(response.status, 'open_failed', 'Could not open file')
+    const text = await response.text()
+    content.value = text
+    original.value = text
+    await nextTick()
+    textarea.value?.focus()
+  } catch (caught) {
+    editorError.value = caught instanceof ApiError ? caught.message : 'Could not open file'
+  } finally {
+    editorLoading.value = false
+  }
 }
 
 async function save(): Promise<void> {
   if (!openFile.value || !dirty.value) return
   saving.value = true
   try {
+    if (editingArtifact.value) {
+      const result = await api<{ file: ProjectFile }>(`/api/v1/projects/${projectId.value}/files/new`, {
+        method: 'POST',
+        body: { path: openFile.value.path, content: content.value },
+      })
+      editingArtifact.value = false
+      ui.toast('Saved as editable file', 'ok')
+      await load()
+      await open(result.file)
+      return
+    }
     const result = await api<{ file: ProjectFile }>(`/api/v1/projects/${projectId.value}/files/${openFile.value.id}/content`, {
       method: 'PUT',
       body: { content: content.value },
@@ -404,9 +453,16 @@ useRefresh(load)
         <div v-if="filteredArtifact.length" class="fm__imported">
           <div class="fm__imported-title">Imported (read-only)</div>
           <div class="fm__scroll">
-            <div v-for="file in filteredArtifact" :key="file.sha256 + file.path" class="fm__row fm__file">
-              <FileText :size="14" />
-              <span class="fm__name">{{ file.path }}</span>
+            <div
+              v-for="file in filteredArtifact"
+              :key="file.sha256 + file.path"
+              class="fm__row fm__file"
+              :class="{ active: editingArtifact && openFile?.path === file.path }"
+            >
+              <button class="fm__open" @click="openArtifact(file)">
+                <FileText :size="14" />
+                <span class="fm__name">{{ file.path }}</span>
+              </button>
               <button class="fm__icon" title="Download" @click="downloadArtifact(file)"><Download :size="13" /></button>
             </div>
           </div>
@@ -422,13 +478,18 @@ useRefresh(load)
             <div class="fm__path">
               <FileText :size="14" />
               <span class="mono small">{{ openFile.path }}</span>
-              <span v-if="dirty" class="chip gold">unsaved</span>
+              <span v-if="editingArtifact" class="chip gold">imported · save to fork</span>
+              <span v-else-if="dirty" class="chip gold">unsaved</span>
             </div>
             <div class="row" style="gap: 4px">
-              <MButton size="sm" variant="ghost" @click="startRename(openFile)"><Edit3 :size="13" /></MButton>
-              <MButton size="sm" variant="ghost" @click="doDownload(openFile)"><Download :size="13" /></MButton>
-              <MButton size="sm" variant="ghost" @click="remove(openFile)"><Trash2 :size="13" /></MButton>
-              <MButton size="sm" :loading="saving" :disabled="!dirty" @click="save"><Save :size="13" /> Save</MButton>
+              <template v-if="!editingArtifact">
+                <MButton size="sm" variant="ghost" @click="startRename(openFile)"><Edit3 :size="13" /></MButton>
+                <MButton size="sm" variant="ghost" @click="doDownload(openFile)"><Download :size="13" /></MButton>
+                <MButton size="sm" variant="ghost" @click="remove(openFile)"><Trash2 :size="13" /></MButton>
+              </template>
+              <MButton size="sm" :loading="saving" :disabled="!dirty" @click="save">
+                <Save :size="13" /> {{ editingArtifact ? 'Save as file' : 'Save' }}
+              </MButton>
               <MButton size="sm" variant="ghost" @click="closeEditor"><X :size="14" /></MButton>
             </div>
           </div>
@@ -547,6 +608,21 @@ useRefresh(load)
 .fm__caret { transition: transform 0.15s; }
 .fm__folder.open .fm__caret { transform: rotate(90deg); }
 .fm__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm__open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+  color: var(--ink);
+  padding: 0;
+}
+.fm__row.fm__file:has(.fm__open) { cursor: default; }
 .fm__indent { padding-left: 14px; }
 .fm__icon { margin-left: auto; border: none; background: transparent; cursor: pointer; color: var(--ink-faint); }
 .fm__hint { padding: 16px; font-size: 13px; color: var(--ink-faint); }
