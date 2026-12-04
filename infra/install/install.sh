@@ -52,7 +52,10 @@ die()  { printf '\033[1;31m[maleo]\033[0m %s\n' "$*" >&2; exit 1; }
 
 trap 'die "installer failed at line $LINENO"' ERR
 
-[[ $EUID -eq 0 ]] || die "run as root (sudo bash install.sh)"
+if [[ $EUID -ne 0 ]]; then
+  warn "not running as root — switching to user-mode install (Codespaces/Colab/Kaggle)"
+  exec bash "$(dirname "${BASH_SOURCE[0]}")/user-install.sh" "$@"
+fi
 [[ -r /etc/os-release ]] || die "unsupported distribution: /etc/os-release missing"
 . /etc/os-release
 case "${ID:-}" in
