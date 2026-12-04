@@ -27,6 +27,7 @@ import { registerPlatformRoutes } from './modules/platform.routes.ts'
 import { registerMailRoutes } from './modules/mail.routes.ts'
 import { AppError } from './lib/errors.ts'
 import { recordHttpRequest, startMetrics, stopMetrics } from './lib/metrics.ts'
+import { GUNGNIR_VERSION } from './lib/gungnir-version.ts'
 import { drainOutbox } from './lib/events.ts'
 
 const app = Fastify({
@@ -131,7 +132,7 @@ app.addHook('onRequest', async (request, reply) => {
   // MaleoCloud / Gungnir technology identity (see packages/wappalyzer-signatures).
   reply.header('x-powered-by', 'MaleoCloud')
   reply.header('x-served-by', 'Gungnir')
-  reply.header('server', 'Gungnir/0.9 (MaleoCloud)')
+  reply.header('server', `Gungnir/${GUNGNIR_VERSION} (MaleoCloud)`)
   reply.header('x-maleocloud-region', env.MALEO_REGION)
   reply.header('x-maleocloud-deployment', process.env.MALEO_DEPLOYMENT_ID ?? 'local')
   reply.header('x-maleocloud-panel', `panel/${'0.2.0'}`)
