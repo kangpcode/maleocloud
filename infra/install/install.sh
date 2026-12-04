@@ -206,7 +206,7 @@ ExecStart=/usr/local/bin/maleod --require-cgroups
 Restart=always
 RestartSec=2
 RuntimeDirectory=maleocloud
-RuntimeDirectoryMode=0750
+RuntimeDirectoryMode=0755
 LimitNOFILE=1048576
 NoNewPrivileges=false
 
