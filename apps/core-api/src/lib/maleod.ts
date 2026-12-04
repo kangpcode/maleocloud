@@ -56,7 +56,7 @@ export async function maleodStatus(timeoutMs = 1500): Promise<MaleodStatus> {
         finish({ ...base, error: 'invalid response' })
       }
     })
-    socket.on('error', (error) => finish({ ...base, error: error.code ?? 'connect error' }))
+    socket.on('error', (error) => finish({ ...base, error: (error as NodeJS.ErrnoException).code ?? 'connect error' }))
     setTimeout(() => finish({ ...base, error: 'timeout' }), timeoutMs)
   })
 }
