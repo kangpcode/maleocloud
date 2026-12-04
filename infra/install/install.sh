@@ -266,7 +266,8 @@ cat <<SUMMARY
 MaleoCloud ${MALEO_VERSION} installed — region ${MALEO_REGION}
 
   API        http://127.0.0.1:8787/healthz
-  Gungnir    /etc/maleocloud/Gungnirfile  (reload via maleo-gungnir-bridge)
+  Gungnir    /etc/maleocloud/Gungnirfile  (v${MALEO_GUNGNIR_VERSION}; reload via maleo-gungnir-bridge)
+  Update     sudo bash infra/install/update-gungnir.sh   (zero-downtime Gungnir update)
   Panel      https://${MALEO_PANEL_DOMAIN}
   Portal     https://${MALEO_PORTAL_DOMAIN}
   Data       ${MALEO_STATE}
