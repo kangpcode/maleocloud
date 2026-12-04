@@ -78,11 +78,23 @@ if [[ $EUID -ne 0 ]]; then
   exec bash "$(dirname "${BASH_SOURCE[0]}")/user-install.sh" "$@"
 fi
 [[ -r /etc/os-release ]] || die "unsupported distribution: /etc/os-release missing"
-. /etc/os-release
-case "${ID:-}" in
-  debian|ubuntu) ;;
-  *) die "supported distributions: Debian 12+, Ubuntu 22.04+. Found: ${ID:-unknown}" ;;
+. /etc/os-release 2>/dev/null || true
+OS_ID="${ID:-unknown}"
+case "$OS_ID" in
+  debian|ubuntu) PKG=apt ;;
+  fedora|rocky|almalinux|centos|rhel) PKG=dnf ;;
+  arch|manjaro|endeavouros) PKG=pacman ;;
+  alpine) PKG=apk ;;
+  *)
+    if command -v apt-get >/dev/null; then PKG=apt
+    elif command -v dnf >/dev/null; then PKG=dnf
+    elif command -v pacman >/dev/null; then PKG=pacman
+    elif command -v apk >/dev/null; then PKG=apk
+    else die "unsupported distribution: $OS_ID"; fi ;;
 esac
+pkg_update() { case "$PKG" in apt) apt-get update -qq;; dnf) dnf -y update -q;; pacman) pacman -Sy --noconfirm;; apk) apk update;; esac; }
+pkg_install() { case "$PKG" in apt) apt-get install -y -qq "$@";; dnf) dnf -y install "$@";; pacman) pacman -S --noconfirm "$@";; apk) apk add "$@";; esac; }
+log "detected OS: $OS_ID (package manager: $PKG)"
 
 ARCH="$(uname -m)"
 case "$ARCH" in
@@ -98,10 +110,10 @@ else
 fi
 
 log "installing system packages"
-export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq ca-certificates curl gnupg jq postgresql redis-server \
-  cgroup-tools libcap2-bin openssl git build-essential pkg-config libssl-dev >/dev/null
+pkg_update || true
+# Best-effort: package names vary by distro; failures are non-fatal.
+pkg_install ca-certificates curl jq git openssl pkg-config libssl-dev || warn "some base packages failed (non-fatal)"
+pkg_install postgresql redis-server cgroup-tools libcap || pkg_install postgresql redis cgroup-tools libcap || warn "db packages skipped (install manually)"
 
 log "creating service account and directories"
 if ! id "$MALEO_USER" >/dev/null 2>&1; then
