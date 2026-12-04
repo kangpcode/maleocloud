@@ -46,11 +46,12 @@ cp .env.example .env          # then set MALEO_SECRET_KEY and MALEO_BOOTSTRAP_PA
 npm run build:types
 npm run seed:demo             # real users, artifacts, deployments, invoices, ops records
 
-npm run dev:api               # :8787  control plane
-npm run dev:panel             # :5173  panel (served under /app/)
-npm run dev:portal            # :4321  portal
-npm run dev:gateway           # :3000  unified entry point
+npm run dev                   # ONE COMMAND: API + panel + portal + gateway together
 ```
+
+`npm run dev` starts all four services at once (API `:8787`, panel `:5173`, portal
+`:4321`, gateway `:3000`). Prefer to run them individually? Use `npm run dev:api`,
+`npm run dev:panel`, `npm run dev:portal`, `npm run dev:gateway`.
 
 Open `http://localhost:3000/` for the portal and `http://localhost:3000/app/` for the panel.
 
