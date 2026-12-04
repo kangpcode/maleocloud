@@ -53,8 +53,8 @@ app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (request, bo
   }
   try {
     done(null, JSON.parse(request.rawBody.toString('utf8')))
-  } catch (error) {
-    done(error as Error, undefined)
+  } catch {
+    done(new AppError(400, 'invalid_json', 'Request body is not valid JSON'), undefined)
   }
 })
 
