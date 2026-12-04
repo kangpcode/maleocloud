@@ -84,6 +84,139 @@ export function registerFileRoutes(app: FastifyInstance): void {
     return reply.send(buffer)
   })
 
+  // Text read (for the editor)
+  app.get('/api/v1/projects/:projectId/files/:fileId/text', async (request) => {
+    const context = authenticate(request)
+    requirePermission(context, 'project:read')
+    const { projectId, fileId } = request.params as { projectId: string; fileId: string }
+    const orgId = context.viewer.organizationId
+    projectGuard(projectId, orgId)
+    const row = one<FileRow>(
+      'SELECT id, project_id, path, mime, size_bytes, sha256, blob_ref, created_by, created_at, updated_at FROM hosting_project_files WHERE id = ? AND project_id = ?',
+      fileId,
+      projectId,
+    )
+    if (!row) throw notFound('File')
+    if (row.size_bytes > 5 * 1024 * 1024) throw badRequest('file too large to edit')
+    const blobPath = join(blobsDir, row.blob_ref)
+    if (!existsSync(blobPath)) throw notFound('File content')
+    const content = readFileSync(blobPath).toString('utf8')
+    return { file: row, content }
+  })
+
+  // Save text content (editor)
+  app.put('/api/v1/projects/:projectId/files/:fileId/content', async (request) => {
+    const context = authenticate(request)
+    assertCsrf(request, context)
+    requirePermission(context, 'project:write')
+    const { projectId, fileId } = request.params as { projectId: string; fileId: string }
+    const orgId = context.viewer.organizationId
+    projectGuard(projectId, orgId)
+    const payload = parse(z.object({ content: z.string().max(5 * 1024 * 1024) }), request.body)
+    const row = one<FileRow>(
+      'SELECT id, project_id, path, mime, size_bytes, sha256, blob_ref, created_by, created_at, updated_at FROM hosting_project_files WHERE id = ? AND project_id = ?',
+      fileId,
+      projectId,
+    )
+    if (!row) throw notFound('File')
+
+    const buffer = Buffer.from(payload.content, 'utf8')
+    const digest = sha256(buffer)
+    const blobPath = join(blobsDir, digest)
+    if (!existsSync(blobPath)) writeFileSync(blobPath, buffer)
+    const now = new Date().toISOString()
+    run(
+      'UPDATE hosting_project_files SET size_bytes = ?, sha256 = ?, blob_ref = ?, updated_at = ? WHERE id = ?',
+      buffer.byteLength,
+      digest,
+      digest,
+      now,
+      fileId,
+    )
+    audit({
+      actorId: context.user.id,
+      actorEmail: context.user.email,
+      action: 'file.save',
+      targetType: 'project',
+      targetId: projectId,
+      meta: { fileId, path: row.path, size: buffer.byteLength },
+      ip: request.ip,
+    })
+    const updated = one<FileRow>(
+      'SELECT id, project_id, path, mime, size_bytes, sha256, blob_ref, created_by, created_at, updated_at FROM hosting_project_files WHERE id = ?',
+      fileId,
+    )
+    return { file: updated }
+  })
+
+  // New file (editor / file manager)
+  app.post('/api/v1/projects/:projectId/files/new', async (request, reply) => {
+    const context = authenticate(request)
+    assertCsrf(request, context)
+    requirePermission(context, 'project:write')
+    const { projectId } = request.params as { projectId: string }
+    const orgId = context.viewer.organizationId
+    projectGuard(projectId, orgId)
+    const payload = parse(
+      z.object({ path: z.string().trim().min(1).max(500), content: z.string().max(5 * 1024 * 1024).optional() }),
+      request.body,
+    )
+    const safePath = safeRelativePath(payload.path)
+    const buffer = Buffer.from(payload.content ?? '', 'utf8')
+    const digest = sha256(buffer)
+    const blobPath = join(blobsDir, digest)
+    if (!existsSync(blobPath)) writeFileSync(blobPath, buffer)
+    const now = new Date().toISOString()
+    const existing = one<{ id: string }>(
+      'SELECT id FROM hosting_project_files WHERE project_id = ? AND path = ?',
+      projectId,
+      safePath,
+    )
+    let fileId: string
+    if (existing) {
+      run(
+        'UPDATE hosting_project_files SET size_bytes = ?, sha256 = ?, blob_ref = ?, updated_at = ? WHERE id = ?',
+        buffer.byteLength,
+        digest,
+        digest,
+        now,
+        existing.id,
+      )
+      fileId = existing.id
+    } else {
+      fileId = newId('fil')
+      run(
+        `INSERT INTO hosting_project_files (id, project_id, path, mime, size_bytes, sha256, blob_ref, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        fileId,
+        projectId,
+        safePath,
+        'text/plain',
+        buffer.byteLength,
+        digest,
+        digest,
+        context.user.id,
+        now,
+        now,
+      )
+    }
+    audit({
+      actorId: context.user.id,
+      actorEmail: context.user.email,
+      action: 'file.create',
+      targetType: 'project',
+      targetId: projectId,
+      meta: { path: safePath },
+      ip: request.ip,
+    })
+    const row = one<FileRow>(
+      'SELECT id, project_id, path, mime, size_bytes, sha256, blob_ref, created_by, created_at, updated_at FROM hosting_project_files WHERE id = ?',
+      fileId,
+    )
+    reply.status(existing ? 200 : 201)
+    return { file: row }
+  })
+
   // Upload
   app.post('/api/v1/projects/:projectId/files', async (request, reply) => {
     const context = authenticate(request)
