@@ -78,6 +78,10 @@ if [[ $EUID -ne 0 ]]; then
   warn "not running as root — switching to user-mode install (Codespaces/Colab/Kaggle)"
   exec bash "$(dirname "${BASH_SOURCE[0]}")/user-install.sh" "$@"
 fi
+if [[ ! -d /run/systemd/system ]]; then
+  warn "systemd not detected — switching to user-mode install (SQLite, no PostgreSQL)"
+  exec bash "$(dirname "${BASH_SOURCE[0]}")/user-install.sh" "$@"
+fi
 [[ -r /etc/os-release ]] || die "unsupported distribution: /etc/os-release missing"
 . /etc/os-release 2>/dev/null || true
 OS_ID="${ID:-unknown}"
