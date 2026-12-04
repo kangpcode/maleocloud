@@ -14,6 +14,7 @@ interface Settings {
   apiDomain: string
   fallbackDomain: string
   projectDomain: string
+  serverIp: string
   region: string
   acmeEmail: string
   updatedAt: string
@@ -26,6 +27,7 @@ const settings = reactive<Settings>({
   apiDomain: '',
   fallbackDomain: '',
   projectDomain: '',
+  serverIp: '',
   region: '',
   acmeEmail: '',
   updatedAt: '',
@@ -63,6 +65,7 @@ async function save(): Promise<void> {
           apiDomain: settings.apiDomain.trim(),
           fallbackDomain: settings.fallbackDomain.trim(),
           projectDomain: settings.projectDomain.trim(),
+          serverIp: settings.serverIp.trim(),
           region: settings.region.trim(),
           acmeEmail: settings.acmeEmail.trim(),
         },

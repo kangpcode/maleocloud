@@ -48,6 +48,28 @@ const loading = ref(true)
 const error = ref('')
 const busy = ref(false)
 
+async function copy(value: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(value)
+    ui.toast('Copied', 'info')
+  } catch {
+    ui.toast('Clipboard unavailable', 'error')
+  }
+}
+
+const serverIpSourceLabel = computed(() => {
+  switch (data.value?.gives.serverIpSource) {
+    case 'settings':
+      return 'set by administrator'
+    case 'detected':
+      return 'auto-detected'
+    case 'env':
+      return 'from server config'
+    default:
+      return 'not configured'
+  }
+})
+
 const zoneOpen = ref(false)
 const zoneProject = ref('')
 const zoneDomain = ref('')
@@ -182,6 +204,44 @@ useRefresh(load)
     </div>
 
     <p v-if="error" class="alert alert--error">{{ error }}</p>
+
+    <MCard
+      v-if="data"
+      title="Point your domain to MaleoCloud"
+      subtitle="Add these DNS records at your provider so your custom domain reaches our edge"
+    >
+      <div v-if="data.gives.serverIp" class="stack-sm">
+        <p class="muted small">{{ data.gives.instructions }}</p>
+        <div class="table-wrap">
+          <table class="lg">
+            <thead><tr><th>Type</th><th>Name</th><th>Value</th><th>TTL</th><th /></tr></thead>
+            <tbody>
+              <tr>
+                <td data-label="Type"><span class="chip">A</span></td>
+                <td data-label="Name"><span class="mono small">@</span></td>
+                <td data-label="Value"><span class="mono small strong">{{ data.gives.serverIp }}</span></td>
+                <td data-label="TTL"><span class="mono tiny">3600</span></td>
+                <td data-label=""><MButton size="sm" variant="ghost" @click="copy(data.gives.serverIp!)"><Copy :size="13" /></MButton></td>
+              </tr>
+              <tr>
+                <td data-label="Type"><span class="chip">CNAME</span></td>
+                <td data-label="Name"><span class="mono small">www</span></td>
+                <td data-label="Value"><span class="mono small">your-project.maleo.app</span></td>
+                <td data-label="TTL"><span class="mono tiny">3600</span></td>
+                <td data-label=""><MButton size="sm" variant="ghost" @click="copy('your-project.maleo.app')"><Copy :size="13" /></MButton></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">Server IP: {{ serverIpSourceLabel }}. A CNAME to your project's MaleoCloud subdomain also works and follows the edge automatically.</p>
+      </div>
+      <MEmpty
+        v-else
+        compact
+        title="Server IP not set"
+        description="The administrator must set the server IP in Platform Settings (or set MALEO_SERVER_IP) before custom domains can resolve."
+      />
+    </MCard>
 
     <div class="grid grid-4">
       <MStat label="Edge routes" :value="data?.routes.length ?? 0" tone="blue" :hint="`${data?.routes.filter((route) => route.tls).length ?? 0} with TLS`" />
