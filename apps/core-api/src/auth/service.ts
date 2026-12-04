@@ -186,6 +186,8 @@ export async function createUserAsync(input: RegisterInput): Promise<UserRow> {
   const now = nowIso()
   const orgId = newId('org')
   const orgName = input.organization?.trim() || `${input.name} Workspace`
+  const isStaff = Boolean(input.staffRole)
+  const membershipRole: Role = isStaff ? 'individual' : 'org_owner'
 
   tx(() => {
     run(
@@ -195,8 +197,8 @@ export async function createUserAsync(input: RegisterInput): Promise<UserRow> {
       input.email.toLowerCase(),
       input.name,
       passwordHash,
-      0,
-      null,
+      isStaff ? 1 : 0,
+      input.staffRole ?? null,
       now,
     )
     run(
@@ -212,7 +214,7 @@ export async function createUserAsync(input: RegisterInput): Promise<UserRow> {
       'INSERT INTO identity_org_members (org_id, user_id, role_code, created_at) VALUES (?, ?, ?, ?)',
       orgId,
       id,
-      'org_owner',
+      membershipRole,
       now,
     )
     run(

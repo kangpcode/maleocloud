@@ -82,6 +82,28 @@ function project(input: { orgId: string; name: string; slug: string; framework: 
   return id
 }
 
+/**
+ * Detach a freshly-created user from the personal workspace `createUserAsync`
+ * gives them and attach them to an existing organization with a specific role.
+ * This is how the demo builds a realistic multi-tenant team (developer and
+ * billing viewer under the Nusantara Labs org).
+ */
+function moveToOrg(userId: string, orgId: string, role: 'developer' | 'billing_viewer'): void {
+  const personal = one<{ id: string }>('SELECT id FROM identity_orgs WHERE owner_id = ? LIMIT 1', userId)
+  run('DELETE FROM identity_org_members WHERE user_id = ?', userId)
+  if (personal) {
+    run('DELETE FROM billing_subscriptions WHERE org_id = ?', personal.id)
+    run('DELETE FROM identity_orgs WHERE id = ?', personal.id)
+  }
+  run(
+    'INSERT INTO identity_org_members (org_id, user_id, role_code, created_at) VALUES (?, ?, ?, ?)',
+    orgId,
+    userId,
+    role,
+    nowIso(),
+  )
+}
+
 function page(input: { title: string; framework: 'rufast' | 'papastro' | 'static'; body: string; host: string }): string {
   const frameworkMeta =
     input.framework === 'rufast'
@@ -149,6 +171,36 @@ async function main(): Promise<void> {
     nowIso(),
     demoOrg.id,
   )
+
+  /* ------------------------------------------- team + individual accounts */
+
+  // Team Developer — deploys via CLI/IDE, no billing or org-deletion rights.
+  const developer = await createUserAsync({
+    email: 'dev@maleocloud.id',
+    password: PASSWORD,
+    name: 'Fajar Ramadhan',
+    organization: 'Nusantara Labs',
+  })
+  moveToOrg(developer.id, demoOrg.id, 'developer')
+
+  // Billing & Finance Viewer — invoices and proofs only.
+  const billingViewer = await createUserAsync({
+    email: 'billing@maleocloud.id',
+    password: PASSWORD,
+    name: 'Sinta Halim',
+    organization: 'Nusantara Labs',
+  })
+  moveToOrg(billingViewer.id, demoOrg.id, 'billing_viewer')
+
+  // Individual User — solo Hobby account with its own workspace.
+  const solo = await createUserAsync({
+    email: 'solo@maleocloud.id',
+    password: PASSWORD,
+    name: 'Dimas Saputra',
+    organization: 'Dimas Playground',
+  })
+  run("UPDATE identity_org_members SET role_code = 'individual' WHERE user_id = ?", solo.id)
+  run("UPDATE identity_orgs SET plan_code = 'hobby' WHERE owner_id = ?", solo.id)
 
   /* ------------------------------------------------------------- projects */
 
@@ -457,7 +509,16 @@ async function main(): Promise<void> {
   }
 
   logger.info('demo seed complete', {
-    users: ['founder@maleocloud.id', 'demo@maleocloud.id', 'noc@maleocloud.id', 'support@maleocloud.id', 'ops@maleocloud.id'],
+    users: [
+      'founder@maleocloud.id',
+      'demo@maleocloud.id',
+      'dev@maleocloud.id',
+      'billing@maleocloud.id',
+      'solo@maleocloud.id',
+      'noc@maleocloud.id',
+      'support@maleocloud.id',
+      'ops@maleocloud.id',
+    ],
     projects: 3,
     deployments: 3,
     tasks: tasks.length,
@@ -465,7 +526,10 @@ async function main(): Promise<void> {
   })
   console.log('\nDemo credentials (password for all): ' + PASSWORD)
   console.log('  founder@maleocloud.id   superadmin')
-  console.log('  demo@maleocloud.id      tenant owner — Nusantara Labs (Pro)')
+  console.log('  demo@maleocloud.id      org owner — Nusantara Labs (Pro)')
+  console.log('  dev@maleocloud.id       developer — Nusantara Labs team')
+  console.log('  billing@maleocloud.id   billing viewer — Nusantara Labs team')
+  console.log('  solo@maleocloud.id      individual — Hobby workspace')
   console.log('  noc@maleocloud.id       NOC / SRE')
   console.log('  support@maleocloud.id   Support & Billing')
   console.log('  ops@maleocloud.id       Ops Manager')
