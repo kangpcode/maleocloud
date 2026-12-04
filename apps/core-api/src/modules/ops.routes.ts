@@ -20,6 +20,7 @@ import { newId } from '../lib/ids.ts'
 import { audit } from '../lib/audit.ts'
 import { emit } from '../lib/events.ts'
 import { hostHistory, sampleHost } from '../lib/metrics.ts'
+import { maleodStatus } from '../lib/maleod.ts'
 import { env } from '../env.ts'
 
 function requireOps(app: FastifyInstance): void {
@@ -184,7 +185,7 @@ export function registerOpsRoutes(app: FastifyInstance): void {
               }
             : null,
       })),
-      maleod: { connected: false, transport: 'unix:///run/maleo/maleod.sock', lastError: 'daemon not reachable from this host' },
+      maleod: await maleodStatus(),
     }
   })
 

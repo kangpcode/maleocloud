@@ -14,6 +14,7 @@ import { writeGungnirfile } from '../lib/gungnirfile.ts'
 import { env, isProduction } from '../env.ts'
 import { PLATFORM, FRAMEWORK_LABELS, SUPPORTED_FRAMEWORKS, platformSettingsSchema } from '@maleo/shared-types'
 import { getSettings, updateSettings } from '../lib/settings.ts'
+import { maleodStatus } from '../lib/maleod.ts'
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -72,6 +73,7 @@ function canonicalRepo(input: string | null | undefined): string | null {
 export function registerSystemRoutes(app: FastifyInstance): void {
   app.get('/healthz', async () => {
     const dbOk = Boolean(one('SELECT 1 AS ok'))
+    const maleod = await maleodStatus()
     return {
       status: dbOk ? 'ok' : 'degraded',
       service: PLATFORM.name,
@@ -80,10 +82,11 @@ export function registerSystemRoutes(app: FastifyInstance): void {
       checks: {
         database: dbOk,
         artifactRoot: existsSync(artifactRoot),
-        maleod: false,
+        maleod: maleod.connected,
         gungnir: false,
         duitku: duitkuStatus().enabled,
       },
+      maleod,
       uptimeSec: Math.round(process.uptime()),
       timestamp: nowIso(),
     }
@@ -102,8 +105,8 @@ export function registerSystemRoutes(app: FastifyInstance): void {
       firstClass: framework === 'rufast' || framework === 'papastro',
     })),
     capabilities: {
-      maleod: { connected: false, transport: 'unix:///run/maleo/maleod.sock' },
-      gungnir: { configured: true, reload: 'file-watch', upstream: `${env.MALEO_REGION}` },
+      maleod: await maleodStatus(),
+      gungnir: { configured: true, reload: 'SIGHUP', upstream: `${env.MALEO_REGION}` },
       duitku: duitkuStatus(),
       manualPayments: { enabled: true },
       objectStorage: { driver: 'content-addressed-fs' },
