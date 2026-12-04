@@ -165,8 +165,11 @@ fi
 log "installing Gungnirfile baseline"
 if [[ ! -f "$MALEO_ETC/Gungnirfile" ]]; then
   sed -e "s|\${MALEO_REGION}|${MALEO_REGION}|g" \
-      -e "s|\${ACME_EMAIL}|ops@maleocloud.id|g" \
+      -e "s|\${ACME_EMAIL}|${MALEO_ACME_EMAIL}|g" \
       -e "s|\${TREE_HASH}|pending|g" \
+      -e "s|panel\.maleocloud\.id|${MALEO_PANEL_DOMAIN}|g" \
+      -e "s|api\.maleocloud\.id|${MALEO_API_DOMAIN}|g" \
+      -e "s|maleocloud\.id|${MALEO_DOMAIN}|g" \
       "$(dirname "$0")/../gungnir/Gungnirfile.template" > "$MALEO_ETC/Gungnirfile"
   chown root:"$MALEO_USER" "$MALEO_ETC/Gungnirfile"
   chmod 0640 "$MALEO_ETC/Gungnirfile"
