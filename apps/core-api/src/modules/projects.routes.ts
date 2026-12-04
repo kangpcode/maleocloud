@@ -15,7 +15,7 @@ import { audit } from '../lib/audit.ts'
 import { emit } from '../lib/events.ts'
 import { writeGungnirfile } from '../lib/gungnirfile.ts'
 import { getSettings } from '../lib/settings.ts'
-import { logger } from '../lib/logger.ts'
+import { logger } from '../logger.ts'
 import { importGitToProject } from '../lib/git-import.ts'
 
 export interface PlanRow {
@@ -246,7 +246,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     // project has real files immediately (Vercel/aaPanel-style).
     if (payload.repository) {
       void importGitToProject(created, payload.repository, context.user.id).catch((error: unknown) => {
-        logger.error({ err: String(error), projectId: id, repository: payload.repository }, 'git import failed')
+        logger.error('git import failed', { err: String(error), projectId: id, repository: payload.repository })
       })
     }
 

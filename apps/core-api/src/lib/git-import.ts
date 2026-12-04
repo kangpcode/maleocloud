@@ -102,7 +102,7 @@ export async function importRepository(input: string): Promise<GitImportResult> 
       files,
       commit,
       fileCount: files.length,
-      sizeBytes: files.reduce((sum, file) => sum + Buffer.byteLength(file.content), 0),
+      sizeBytes: files.reduce((sum, file) => sum + Buffer.byteLength(file.content ?? ''), 0),
     }
   } catch (error) {
     if (error instanceof AppError) throw error
