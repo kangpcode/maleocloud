@@ -3,6 +3,7 @@ name = "maleo-buildpacks"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Polyglot framework detection and build planning for MaleoCloud"
 
 [dependencies]

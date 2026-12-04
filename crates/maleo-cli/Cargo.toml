@@ -3,6 +3,7 @@ name = "maleo"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "MaleoCloud developer CLI: init, deploy, logs, env and rollback"
 
 [[bin]]

@@ -39,10 +39,12 @@ function toStringArray(value: unknown): string[] {
 }
 
 async function fetchFrom(url: string): Promise<Record<string, unknown>[]> {
-  const response = await fetch(url, {
-    headers: { accept: 'application/json', 'user-agent': 'maleocloud-catalog/1.0' },
-    signal: AbortSignal.timeout(4000),
-  })
+  const headers: Record<string, string> = { accept: 'application/json', 'user-agent': 'maleocloud-catalog/1.0' }
+  if (env.MALEO_CATALOG_KEY) {
+    headers['x-api-key'] = env.MALEO_CATALOG_KEY
+    headers.authorization = `Bearer ${env.MALEO_CATALOG_KEY}`
+  }
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(4000) })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   const json = (await response.json()) as unknown
   return normalizeItems(json)
