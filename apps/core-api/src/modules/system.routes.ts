@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { z } from 'zod'
 import { createHash, createHmac } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
@@ -152,6 +153,31 @@ export function registerSystemRoutes(app: FastifyInstance): void {
     requirePermission(context, 'ops:read')
     const query = request.query as { force?: string }
     return fetchCatalog(query.force === '1' || query.force === 'true')
+  })
+
+  app.get('/api/v1/system/license', async (request) => {
+    const context = authenticate(request)
+    requirePermission(context, 'platform:admin')
+    return getLicense()
+  })
+
+  app.post('/api/v1/system/license', async (request) => {
+    const context = authenticate(request)
+    assertCsrf(request, context)
+    requirePermission(context, 'platform:admin')
+    const payload = parse(z.object({ key: z.string().trim().min(3).max(200) }), request.body)
+    const license = await activateLicense(payload.key)
+    audit({
+      actorId: context.user.id,
+      actorEmail: context.user.email,
+      action: 'platform.license.activate',
+      targetType: 'platform',
+      targetId: 'license',
+      meta: { plan: license.plan, provider: license.provider },
+      ip: request.ip,
+    })
+    emit('platform.license.activated', { plan: license.plan })
+    return { license }
   })
 
   app.get('/api/v1/observability/metrics', async (request) => {

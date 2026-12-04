@@ -4,6 +4,7 @@ import { Save, RefreshCw, Globe, ShieldAlert } from 'lucide-vue-next'
 import MCard from '@maleo/ui/components/MCard.vue'
 import MButton from '@maleo/ui/components/MButton.vue'
 import MField from '@maleo/ui/components/MField.vue'
+import MPill from '@maleo/ui/components/MPill.vue'
 import { api, ApiError } from '../api.ts'
 import { useUi } from '../stores.ts'
 import { useRefresh } from '../refresh.ts'
@@ -37,16 +38,39 @@ const saving = ref(false)
 const error = ref('')
 const result = ref<{ gungnirfileHash: string; routeCount: number } | null>(null)
 
+const license = ref<{ plan: string; status: string; provider: string; key: string; activatedAt: string; expiresAt: string } | null>(null)
+const licenseKey = ref('')
+const activating = ref(false)
+
 async function load(): Promise<void> {
   loading.value = true
   try {
     const data = await api<Settings>('/api/v1/system/settings')
     Object.assign(settings, data)
+    license.value = await api('/api/v1/system/license').catch(() => null)
     error.value = ''
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Unable to load settings'
   } finally {
     loading.value = false
+  }
+}
+
+async function activate(): Promise<void> {
+  if (licenseKey.value.trim().length < 3) return
+  activating.value = true
+  try {
+    const result = await api<{ license: NonNullable<typeof license.value> }>('/api/v1/system/license', {
+      method: 'POST',
+      body: { key: licenseKey.value.trim() },
+    })
+    license.value = result.license
+    licenseKey.value = ''
+    ui.toast(`License activated · ${result.license.plan}`, 'ok')
+  } catch (caught) {
+    ui.toast(caught instanceof ApiError ? caught.message : 'Activation failed', 'error')
+  } finally {
+    activating.value = false
   }
 }
 
@@ -111,6 +135,21 @@ useRefresh(load)
 
     <MCard v-if="error" class="pad">
       <p class="alert alert--error">{{ error }}</p>
+    </MCard>
+
+    <MCard class="pad" title="License" subtitle="Free Hobby is active by default · activate Pro/Enterprise">
+      <div v-if="license" class="stack-sm">
+        <div class="row" style="gap: 8px; flex-wrap: wrap">
+          <MPill :status="license.status === 'active' ? 'active' : 'draft'" :label="license.plan" />
+          <span class="tiny faint">provider: {{ license.provider }}</span>
+          <span v-if="license.key" class="mono tiny">{{ license.key }}</span>
+          <span v-if="license.expiresAt" class="tiny faint">expires {{ license.expiresAt.slice(0, 10) }}</span>
+        </div>
+        <div class="row" style="gap: 8px">
+          <input v-model="licenseKey" class="input mono grow" placeholder="maleo_... or phx_..." />
+          <MButton size="sm" :loading="activating" :disabled="licenseKey.trim().length < 3" @click="activate">Activate</MButton>
+        </div>
+      </div>
     </MCard>
 
     <MCard class="pad">
