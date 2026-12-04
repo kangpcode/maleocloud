@@ -17,7 +17,7 @@ import {
   writeBuildLog,
 } from '../lib/artifacts.ts'
 import { detectFramework, detectionSummary } from '../lib/framework-detect.ts'
-import { writeGungnirfile } from '../lib/gungnirfile.ts'
+import { writeGungnirfile, upstreamPort } from '../lib/gungnirfile.ts'
 import { maleodStatus, maleodCall } from '../lib/maleod.ts'
 import { env } from '../env.ts'
 import { projectForOrg } from './projects.routes.ts'
@@ -82,10 +82,10 @@ function cutover(projectId: string, deployment: DeploymentRow): void {
   })
 }
 
-async function probePreview(deploymentId: string): Promise<{ ok: boolean; status: number; latencyMs: number }> {
+async function probeUrl(url: string): Promise<{ ok: boolean; status: number; latencyMs: number }> {
   const started = Date.now()
   try {
-    const response = await fetch(`http://127.0.0.1:${env.MALEO_API_PORT}/preview/${deploymentId}/`, {
+    const response = await fetch(url, {
       headers: { 'user-agent': 'maleod-health-probe/1.0' },
       signal: AbortSignal.timeout(6000),
     })
@@ -93,6 +93,42 @@ async function probePreview(deploymentId: string): Promise<{ ok: boolean; status
     return { ok: response.status < 500, status: response.status, latencyMs: Date.now() - started }
   } catch {
     return { ok: false, status: 0, latencyMs: Date.now() - started }
+  }
+}
+
+async function probePreview(deploymentId: string, upstream = false): Promise<{ ok: boolean; status: number; latencyMs: number }> {
+  const url = upstream
+    ? `http://127.0.0.1:${upstreamPort(deploymentId)}/healthz`
+    : `http://127.0.0.1:${env.MALEO_API_PORT}/preview/${deploymentId}/`
+  return probeUrl(url)
+}
+
+/** Build a shell command that installs dependencies then serves the app. */
+function serveCommand(framework: string, documentRoot: string | null, port: number): string {
+  const root = documentRoot && documentRoot !== '.' ? documentRoot : 'public'
+  switch (framework) {
+    case 'papastro':
+    case 'php':
+      return `composer install --no-dev --optimize-autoloader 2>/dev/null; php -S 0.0.0.0:${port} -t ${root}`
+    case 'node':
+    case 'bun':
+    case 'deno':
+    case 'nextjs':
+    case 'nuxt':
+    case 'sveltekit':
+    case 'astro':
+    case 'vue':
+    case 'react':
+      return `npm install --omit=dev 2>/dev/null; npm start`
+    case 'python':
+      return `pip install -r requirements.txt 2>/dev/null; python -m uvicorn main:app --host 0.0.0.0 --port ${port}`
+    case 'go':
+      return `go build -o app . 2>/dev/null; ./app`
+    case 'rust':
+    case 'rufast':
+      return `cargo build --release 2>/dev/null; ./target/release/app`
+    default:
+      return `npm install --omit=dev 2>/dev/null; npm start`
   }
 }
 
@@ -167,17 +203,20 @@ export function registerDeploymentRoutes(app: FastifyInstance): void {
       if (daemon.connected) {
         try {
           const plan = await maleodCall<{ command?: string }>('plan.build', { framework: detection.framework })
+          const port = upstreamPort(id)
+          const command = serveCommand(detection.framework, detection.documentRoot, port)
           writeBuildLog(id, `maleod build plan: ${plan?.command ?? detection.buildCommand ?? 'n/a'}`)
+          writeBuildLog(id, `serve: ${command}`)
           await maleodCall('unit.start', {
             unit: id,
-            command: detection.buildCommand ?? 'npm start',
-            args: [],
-            port: 3000,
+            command: 'sh',
+            args: ['-c', command],
+            port,
             env: [],
             workdir: treeDir(tree.treeHash),
           })
-          writeBuildLog(id, `maleod started unit ${id}`)
-          const probe = await probePreview(id)
+          writeBuildLog(id, `maleod started unit ${id} on port ${port}`)
+          const probe = await probePreview(id, true)
           writeBuildLog(id, `health probe GET /preview/${id}/ -> ${probe.status} in ${probe.latencyMs}ms ${probe.ok ? 'OK' : 'FAILED'}`)
           if (!probe.ok) {
             status = 'failed'

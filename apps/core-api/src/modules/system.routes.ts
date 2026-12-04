@@ -16,6 +16,7 @@ import { PLATFORM, FRAMEWORK_LABELS, SUPPORTED_FRAMEWORKS, platformSettingsSchem
 import { getSettings, updateSettings } from '../lib/settings.ts'
 import { maleodStatus } from '../lib/maleod.ts'
 import { gungnirVersion, GUNGNIR_VERSION } from '../lib/gungnir-version.ts'
+import { fetchCatalog } from '../lib/catalog.ts'
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -125,6 +126,12 @@ export function registerSystemRoutes(app: FastifyInstance): void {
     const context = authenticate(request)
     requirePermission(context, 'gungnir:read')
     return gungnirVersion()
+  })
+
+  app.get('/api/v1/system/catalog', async (request) => {
+    const context = authenticate(request)
+    requirePermission(context, 'ops:read')
+    return fetchCatalog()
   })
 
   app.get('/api/v1/observability/metrics', async (request) => {
