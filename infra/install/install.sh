@@ -19,7 +19,28 @@ MALEO_GUNGNIR_VERSION="${MALEO_GUNGNIR_VERSION:-0.3.0}"
 MALEO_RELEASE="${MALEO_RELEASE:-https://github.com/kangpcode/maleocloud/releases/download/v${MALEO_VERSION}}"
 GUNGNIR_RELEASE="${GUNGNIR_RELEASE:-https://github.com/kangpcode/gungnir/releases/download/v${MALEO_GUNGNIR_VERSION}}"
 MALEO_REGION="${MALEO_REGION:-$(cat /etc/maleocloud/region 2>/dev/null || echo id-bdg-1)}"
-MALEO_DOMAIN="${MALEO_DOMAIN:-maleocloud.id}"
+MALEO_DOMAIN="${MALEO_DOMAIN:-}"
+MALEO_SERVER_IP="${MALEO_SERVER_IP:-}"
+
+# Auto-detect the public IP when not provided.
+if [[ -z "$MALEO_SERVER_IP" ]]; then
+  MALEO_SERVER_IP="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null \
+    || curl -fsS --max-time 5 https://ifconfig.me 2>/dev/null \
+    || curl -fsS --max-time 5 https://icanhazip.com 2>/dev/null || true)"
+  [[ -n "$MALEO_SERVER_IP" ]] && log "auto-detected public IP: $MALEO_SERVER_IP"
+fi
+
+# Auto-detect a domain when none is provided: use a wildcard-DNS host of the IP
+# so the panel resolves immediately (override with MALEO_DOMAIN for a real domain).
+if [[ -z "$MALEO_DOMAIN" ]]; then
+  if [[ -n "$MALEO_SERVER_IP" ]]; then
+    MALEO_DOMAIN="${MALEO_SERVER_IP}.sslip.io"
+    log "no domain provided — using auto domain: $MALEO_DOMAIN"
+  else
+    MALEO_DOMAIN="maleocloud.id"
+    warn "could not detect IP; defaulting domain to $MALEO_DOMAIN"
+  fi
+fi
 MALEO_PANEL_DOMAIN="${MALEO_PANEL_DOMAIN:-panel.${MALEO_DOMAIN}}"
 MALEO_API_DOMAIN="${MALEO_API_DOMAIN:-api.${MALEO_DOMAIN}}"
 MALEO_PORTAL_DOMAIN="${MALEO_PORTAL_DOMAIN:-${MALEO_DOMAIN}}"

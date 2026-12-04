@@ -21,6 +21,18 @@ detect() {
 MODE="$(detect)"
 log "environment: $MODE (user-mode, no root)"
 
+# Auto-detect IP + domain when not provided.
+MALEO_SERVER_IP="${MALEO_SERVER_IP:-}"
+if [[ -z "$MALEO_SERVER_IP" ]]; then
+  MALEO_SERVER_IP="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || curl -fsS --max-time 5 https://ifconfig.me 2>/dev/null || true)"
+  [[ -n "$MALEO_SERVER_IP" ]] && log "auto-detected public IP: $MALEO_SERVER_IP"
+fi
+MALEO_DOMAIN="${MALEO_DOMAIN:-}"
+if [[ -z "$MALEO_DOMAIN" ]]; then
+  MALEO_DOMAIN="${MALEO_SERVER_IP:-localhost}.sslip.io"
+  log "no domain provided — using auto domain: $MALEO_DOMAIN"
+fi
+
 command -v node >/dev/null 2>&1 || { warn "Node.js >= 22 required"; exit 1; }
 command -v npm  >/dev/null 2>&1 || { warn "npm required"; exit 1; }
 
@@ -46,6 +58,8 @@ cat <<EOF
   Gateway / Panel : http://localhost:3000/app/
   Portal          : http://localhost:3000/
   API             : http://localhost:8787/healthz
+  Auto domain     : ${MALEO_DOMAIN}
+  Server IP       : ${MALEO_SERVER_IP:-auto}
 
   Logs            : .maleo/logs/*.log
   Stop            : pkill -f "src/server.ts"; pkill -f vite; pkill -f gateway
