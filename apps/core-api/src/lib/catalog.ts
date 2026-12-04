@@ -121,16 +121,19 @@ export async function fetchCatalog(force = false): Promise<CatalogResult> {
       logger.debug('catalog endpoint failed', { url, message: error instanceof Error ? error.message : String(error) })
     }
   }
-  // No JSON API — fall back to scraping the portal page.
-  try {
-    const families = await htmlFallback(base)
-    if (families.length) {
-      const result: CatalogResult = { source: `${base} (html)`, families, count: families.length }
-      cache = { at: Date.now(), result }
-      return result
+  // No JSON API — fall back to scraping the portal page (primary, then the
+  // public Vercel portal if the API host is unreachable).
+  for (const fallbackBase of [base, 'https://portal-phxserv.vercel.app']) {
+    try {
+      const families = await htmlFallback(fallbackBase)
+      if (families.length) {
+        const result: CatalogResult = { source: `${fallbackBase} (html)`, families, count: families.length }
+        cache = { at: Date.now(), result }
+        return result
+      }
+    } catch (error) {
+      logger.debug('catalog html fallback failed', { base: fallbackBase, message: error instanceof Error ? error.message : String(error) })
     }
-  } catch (error) {
-    logger.debug('catalog html fallback failed', { base, message: error instanceof Error ? error.message : String(error) })
   }
   const result: CatalogResult = { source: base, families: [], count: 0, error: 'no catalog endpoint reachable' }
   cache = { at: Date.now(), result }
