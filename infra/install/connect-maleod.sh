@@ -43,4 +43,16 @@ install -m 0755 target/release/maleod /usr/local/bin/maleod
 install -d -m 0750 /run/maleocloud
 
 log "starting maleod on $SOCKET (Ctrl+C to stop)"
-exec /usr/local/bin/maleod --socket "$SOCKET" --require-cgroups
+/usr/local/bin/maleod --socket "$SOCKET" --require-cgroups &
+MPID=$!
+sleep 2
+if ! kill -0 "$MPID" 2>/dev/null; then
+  wait "$MPID" || true
+  die "maleod exited during startup; check the message above (cgroup v2 required)"
+fi
+# Open the runtime dir + socket so a control plane running as another user
+# (e.g. your dev user, or the maleocloud service user) can connect.
+chmod 0755 "$(dirname "$SOCKET")" 2>/dev/null || true
+chmod 0666 "$SOCKET" 2>/dev/null || true
+log "maleod up (pid $MPID); socket $SOCKET ready for the control plane"
+wait "$MPID"

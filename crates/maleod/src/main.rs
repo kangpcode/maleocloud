@@ -78,6 +78,12 @@ async fn main() -> anyhow::Result<()> {
 
     if let Some(parent) = args.socket.parent() {
         std::fs::create_dir_all(parent)?;
+        // Make the runtime dir traversable so the control plane (a different
+        // user) can reach the socket; the socket itself stays 0660.
+        std::fs::set_permissions(
+            parent,
+            std::fs::Permissions::from_mode(0o755),
+        )?;
     }
     if args.socket.exists() {
         std::fs::remove_file(&args.socket)?;
@@ -91,6 +97,12 @@ async fn main() -> anyhow::Result<()> {
 
     let listener = UnixListener::bind(&args.socket)?;
     std::fs::set_permissions(&args.socket, std::fs::Permissions::from_mode(0o660))?;
+    // Best-effort: hand the socket to the maleocloud service user so the
+    // control plane (running as that user in production) can connect.
+    let _ = std::process::Command::new("chown")
+        .arg("maleocloud:maleocloud")
+        .arg(&args.socket)
+        .status();
 
     let host = host::sample();
     tracing::info!(
