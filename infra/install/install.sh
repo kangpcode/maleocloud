@@ -259,19 +259,27 @@ MaleoCloud ${MALEO_VERSION} installed — region ${MALEO_REGION}
 
   API        http://127.0.0.1:8787/healthz
   Gungnir    /etc/maleocloud/Gungnirfile  (reload via maleo-gungnir-bridge)
-  Panel      $( [[ -d $MALEO_HOME/panel ]] && echo "built assets in $MALEO_HOME/panel" || echo "not built" )
+  Panel      https://${MALEO_PANEL_DOMAIN}
+  Portal     https://${MALEO_PORTAL_DOMAIN}
   Data       ${MALEO_STATE}
+  Server IP  ${MALEO_SERVER_IP:-auto-detect}
 
 Next steps
   1. Set MALEO_BOOTSTRAP_PASSWORD in ${MALEO_ETC}/maleocloud.env
      then: systemctl restart maleocloud-api
-  2. Point DNS for panel/api/maleocloud.id at this host and let Gungnir issue TLS.
+  2. Point DNS (${MALEO_PANEL_DOMAIN}, ${MALEO_API_DOMAIN}, ${MALEO_DOMAIN}) at this
+     host (A record -> ${MALEO_SERVER_IP:-your server IP}) and let Gungnir issue TLS.
   3. Add Duitku credentials to enable gateway checkout (manual transfer works now).
-  4. Verify fingerprints: curl -sI https://panel.maleocloud.id | grep -i maleo
+  4. Verify fingerprints: curl -sI https://${MALEO_PANEL_DOMAIN} | grep -i maleo
+
+One-command local dev (from the repo):  npm run dev
+  -> starts API (:8787), Panel (:5173), Portal (:4321) and Gateway (:3000) together.
 
 Notes
   - cgroup v2 must be mounted (/sys/fs/cgroup/cgroup.controllers). maleod refuses
     to start with --require-cgroups otherwise; systemd nodes have it by default.
+  - maleod is required for container builds, PHP-FPM and cgroup quotas; without it
+    Gungnir routing, static artifacts and deployments still work.
   - This installer does not configure the VS Code extension or the CLI release
     signing keys; both are published separately from the GitHub release.
 SUMMARY
