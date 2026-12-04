@@ -14,6 +14,10 @@
 # /opt/maleocloud. It never overwrites an existing /etc/maleocloud/maleocloud.env.
 set -Eeuo pipefail
 
+log()  { printf '\033[1;34m[maleo]\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[maleo]\033[0m %s\n' "$*"; }
+die()  { printf '\033[1;31m[maleo]\033[0m %s\n' "$*" >&2; exit 1; }
+
 MALEO_VERSION="${MALEO_VERSION:-0.2.0}"
 MALEO_GUNGNIR_VERSION="${MALEO_GUNGNIR_VERSION:-0.3.0}"
 MALEO_RELEASE="${MALEO_RELEASE:-https://github.com/kangpcode/maleocloud/releases/download/v${MALEO_VERSION}}"
@@ -67,9 +71,6 @@ MALEO_STATE="/var/lib/maleocloud"
 MALEO_ETC="/etc/maleocloud"
 NODE_MIN_MAJOR=22
 
-log()  { printf '\033[1;34m[maleo]\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33m[maleo]\033[0m %s\n' "$*"; }
-die()  { printf '\033[1;31m[maleo]\033[0m %s\n' "$*" >&2; exit 1; }
 
 trap 'die "installer failed at line $LINENO"' ERR
 
