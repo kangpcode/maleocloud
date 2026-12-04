@@ -220,6 +220,15 @@ else
 fi
 chown -R "$MALEO_USER:$MALEO_USER" "$MALEO_HOME"
 
+log "starting PostgreSQL and Redis"
+case "$PKG" in
+  apt) service postgresql start >/dev/null 2>&1 || true ;;
+  dnf|pacman) systemctl start postgresql redis >/dev/null 2>&1 || true ;;
+  apk) service postgresql start >/dev/null 2>&1 || true; service redis start >/dev/null 2>&1 || true ;;
+esac
+for _ in $(seq 1 30); do pg_isready -q 2>/dev/null && break; sleep 1; done
+pg_isready -q 2>/dev/null || warn "PostgreSQL not ready — psql steps may fail (install/start manually)"
+
 log "preparing PostgreSQL role and database"
 if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='maleocloud'" | grep -q 1; then
   db_password="$(openssl rand -hex 24)"
