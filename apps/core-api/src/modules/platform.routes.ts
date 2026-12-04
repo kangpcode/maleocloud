@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { z } from 'zod'
 import { all, nowIso, one, run, tx } from '../db/index.ts'
 import { authenticate, assertCsrf, requirePermission } from '../auth/context.ts'
-import { AppError, notFound, parse, unavailable } from '../lib/errors.ts'
+import { AppError, notFound, parse } from '../lib/errors.ts'
 import { newId, slugify } from '../lib/ids.ts'
 import { audit } from '../lib/audit.ts'
 import { emit } from '../lib/events.ts'
@@ -84,7 +84,6 @@ const consoleCommands = new Set([
   'file',
   'grep',
   'find',
-  'grep',
 ])
 
 function assertSafeArgument(value: string): string {
@@ -677,5 +676,3 @@ export function registerPlatformRoutes(app: FastifyInstance): void {
     })),
   }))
 }
-
-export { unavailable }
