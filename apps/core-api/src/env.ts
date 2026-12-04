@@ -22,6 +22,7 @@ const schema = z.object({
   MALEO_SERVER_IP: z.string().trim().max(45).optional(),
   MALEO_CATALOG_URL: z.string().trim().url().default('https://api-phxserv.pcode.my.id'),
   MALEO_CATALOG_KEY: z.string().trim().optional(),
+  MALEO_LICENSE_SECRET: z.string().trim().min(8).optional(),
   DUITKU_MERCHANT_CODE: z.string().optional(),
   DUITKU_API_KEY: z.string().optional(),
   DUITKU_SANDBOX: z
