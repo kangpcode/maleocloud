@@ -84,8 +84,15 @@ setcap 'cap_net_bind_service=+ep' /usr/local/bin/gungnir
 setcap 'cap_kill,cap_dac_override=+ep' /usr/local/bin/maleod
 
 log "installing control plane, panel and portal"
-if [[ -d "$(dirname "$0")/../.." ]] && [[ -f "$(dirname "$0")/../../package.json" ]]; then
-  repo="$(cd "$(dirname "$0")/../.." && pwd)"
+# Only treat this as a repo install when the script itself is a real file on
+# disk (i.e. run from a clone). When piped via `curl | bash`, $0 is not a file
+# and we fall back to the published release tarball.
+self="${BASH_SOURCE[0]:-$0}"
+repo=""
+if [[ -f "$self" ]]; then
+  repo="$(cd "$(dirname "$self")/../.." 2>/dev/null && pwd || true)"
+fi
+if [[ -n "$repo" && -f "$repo/package.json" ]]; then
   log "installing from repository at $repo"
   # Build needs devDependencies (vite/astro/vue-tsc/tsx), so install the full tree.
   ( cd "$repo" && npm ci --no-audit --no-fund && npm run build )

@@ -457,6 +457,10 @@ async function removeProject(): Promise<void> {
   }
 }
 
+function previewUrl(deploymentId: string): string {
+  return `${window.location.origin}/preview/${deploymentId}/`
+}
+
 async function copy(value: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(value)
@@ -563,6 +567,14 @@ useRefresh(load)
                       <MButton size="sm" variant="ghost">Open</MButton>
                     </a>
                     <MButton
+                      v-if="deployment.status === 'ready'"
+                      size="sm"
+                      variant="ghost"
+                      @click="copy(previewUrl(deployment.id))"
+                    >
+                      <Copy :size="13" />
+                    </MButton>
+                    <MButton
                       v-if="deployment.status === 'ready' && deployment.id !== activeDeploymentId"
                       size="sm"
                       variant="secondary"
@@ -615,8 +627,13 @@ useRefresh(load)
             <table class="lg">
               <thead><tr><th>Hostname</th><th>Path</th><th>TLS</th><th>Deployment</th><th /></tr></thead>
               <tbody>
-                <tr v-for="item in routes" :key="item.id">
-                  <td data-label="Hostname"><span class="mono small">{{ item.hostname }}</span></td>
+                <tr v-for="(item, index) in routes" :key="item.id">
+                  <td data-label="Hostname">
+                    <div class="row" style="gap: 6px">
+                      <span class="mono small">{{ item.hostname }}</span>
+                      <MPill v-if="index === 0" status="active" label="default" />
+                    </div>
+                  </td>
                   <td data-label="Path"><span class="mono tiny">{{ item.path_prefix }}</span></td>
                   <td data-label="TLS"><MPill :status="item.tls ? 'active' : 'draft'" :label="item.tls ? 'ACMEC' : 'off'" /></td>
                   <td data-label="Deployment"><MPill :status="item.deployment_status ?? 'pending'" /></td>
