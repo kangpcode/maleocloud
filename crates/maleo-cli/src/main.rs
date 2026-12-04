@@ -55,6 +55,9 @@ enum Command {
         /// List what would be uploaded without sending anything.
         #[arg(long, default_value_t = false)]
         dry_run: bool,
+        /// Exclude paths (repeatable), in addition to .maleoignore.
+        #[arg(long)]
+        exclude: Vec<String>,
     },
     /// Run the project locally using maleo.json and .env.
     Dev {
@@ -66,7 +69,9 @@ enum Command {
     /// Stream a deployment build log.
     Logs {
         #[arg(long)]
-        deployment: String,
+        deployment: Option<String>,
+        #[arg(long)]
+        project: Option<String>,
         #[arg(long, default_value_t = false)]
         follow: bool,
     },
@@ -174,7 +179,29 @@ fn sha256(bytes: &[u8]) -> String {
     hex::encode(hasher.finalize())
 }
 
-fn collect(root: &Path) -> Result<Vec<(String, Vec<u8>)>> {
+fn read_maleoignore(root: &Path) -> Vec<String> {
+    fs::read_to_string(root.join(".maleoignore"))
+        .map(|raw| raw.lines().map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+fn is_ignored(relative: &str, patterns: &[String]) -> bool {
+    patterns.iter().any(|raw| {
+        let pattern = raw.trim();
+        if pattern.is_empty() || pattern.starts_with('#') {
+            return false;
+        }
+        let pattern = pattern.trim_end_matches('/');
+        relative == pattern
+            || relative.starts_with(&format!("{pattern}/"))
+            || relative.contains(&format!("/{pattern}/"))
+            || relative.ends_with(&format!("/{pattern}"))
+    })
+}
+
+fn collect(root: &Path, extra_ignore: &[String]) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut patterns = read_maleoignore(root);
+    patterns.extend(extra_ignore.iter().cloned());
     let mut files = Vec::new();
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
@@ -182,9 +209,13 @@ fn collect(root: &Path) -> Result<Vec<(String, Vec<u8>)>> {
             let entry = entry?;
             let path = entry.path();
             let name = entry.file_name().to_string_lossy().to_string();
+            // Skip hidden entries (dotfiles/dirs) — protects secrets like .env.
+            if name.starts_with('.') {
+                continue;
+            }
             let metadata = entry.metadata()?;
             if metadata.is_dir() {
-                if SKIP_DIRS.contains(&name.as_str()) || name.starts_with('.') {
+                if SKIP_DIRS.contains(&name.as_str()) {
                     continue;
                 }
                 stack.push(path);
@@ -197,6 +228,9 @@ fn collect(root: &Path) -> Result<Vec<(String, Vec<u8>)>> {
                 .strip_prefix(root)?
                 .to_string_lossy()
                 .replace('\\', "/");
+            if is_ignored(&relative, &patterns) {
+                continue;
+            }
             files.push((relative, fs::read(&path)?));
         }
     }
@@ -283,13 +317,14 @@ fn deploy(
     message: Option<String>,
     follow: bool,
     dry_run: bool,
+    exclude: &[String],
 ) -> Result<()> {
     let manifest = read_maleo(path);
     let project = project
         .or_else(|| manifest.get("project").and_then(Value::as_str).map(str::to_string))
         .ok_or_else(|| anyhow!("--project <id> required (or set \"project\" in maleo.json)"))?;
 
-    let files = collect(path)?;
+    let files = collect(path, exclude)?;
     let total_bytes: u64 = files.iter().map(|(_, bytes)| bytes.len() as u64).sum();
 
     if dry_run {
@@ -423,8 +458,20 @@ fn wait_for(client: &Client, deployment: &str) -> Result<()> {
     bail!("timed out waiting for the deployment")
 }
 
-fn logs(deployment: &str, follow: bool) -> Result<()> {
+fn logs(deployment: Option<String>, project: Option<String>, follow: bool) -> Result<()> {
     let client = Client::new(None)?;
+    let deployment = match deployment {
+        Some(id) => id,
+        None => {
+            let project = project.ok_or_else(|| anyhow!("--deployment <id> or --project <id> required"))?;
+            let detail = client.get(&format!("/api/v1/projects/{project}"))?;
+            detail
+                .pointer("/deployments/0/id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow!("no deployments for {project}"))?
+                .to_string()
+        }
+    };
     let mut seen = 0usize;
     loop {
         let detail = client.get(&format!("/api/v1/deployments/{deployment}"))?;
@@ -527,12 +574,12 @@ fn main() -> Result<()> {
     match cli.command {
         Command::Login { token } => login(token),
         Command::Init { path } => init(&path),
-        Command::Deploy { project, prod, path, message, follow, dry_run } => {
-            deploy(project, prod, &path, message, follow, dry_run)
+        Command::Deploy { project, prod, path, message, follow, dry_run, exclude } => {
+            deploy(project, prod, &path, message, follow, dry_run, &exclude)
         }
         Command::Dev { path } => dev(&path),
         Command::Status => status(),
-        Command::Logs { deployment, follow } => logs(&deployment, follow),
+        Command::Logs { deployment, project, follow } => logs(deployment, project, follow),
         Command::Env { project, environment, push } => env(&project, environment, push),
         Command::Rollback { project, deployment } => rollback(&project, &deployment),
         Command::Domains { project } => domains(&project),
