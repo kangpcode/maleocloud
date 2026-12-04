@@ -650,3 +650,14 @@ ALTER TABLE identity.platform_settings ADD COLUMN IF NOT EXISTS project_domain T
 ALTER TABLE identity.platform_settings ADD COLUMN IF NOT EXISTS server_ip TEXT NOT NULL DEFAULT '';
 ALTER TABLE hosting.projects ADD COLUMN IF NOT EXISTS desired_state TEXT NOT NULL DEFAULT 'stopped';
 ALTER TABLE hosting.projects ADD COLUMN IF NOT EXISTS always_on INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS identity.platform_license (
+  id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  plan TEXT NOT NULL DEFAULT 'hobby',
+  status TEXT NOT NULL DEFAULT 'active',
+  provider TEXT NOT NULL DEFAULT 'maleocloud',
+  license_key TEXT NOT NULL DEFAULT '',
+  activated_at TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO identity.platform_license (id) VALUES (1) ON CONFLICT (id) DO NOTHING;

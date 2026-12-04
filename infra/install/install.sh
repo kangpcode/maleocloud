@@ -82,6 +82,8 @@ if ! command -v node >/dev/null 2>&1 || [[ "$(node -p 'process.versions.node.spl
   apt-get install -y -qq nodejs >/dev/null
 fi
 node --version
+# pnpm support (corepack first, then npm global).
+corepack enable pnpm >/dev/null 2>&1 || npm i -g pnpm >/dev/null 2>&1 || true
 
 log "installing Gungnir ${MALEO_GUNGNIR_VERSION}, maleod and maleo CLI"
 tmp="$(mktemp -d)"

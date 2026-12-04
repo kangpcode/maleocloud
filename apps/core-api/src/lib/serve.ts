@@ -16,7 +16,7 @@ export function serveCommand(framework: string, documentRoot: string | null, por
     case 'astro':
     case 'vue':
     case 'react':
-      return `npm install --omit=dev 2>/dev/null; npm start`
+      return `if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile 2>/dev/null || pnpm install; pnpm start; else npm install --omit=dev 2>/dev/null; npm start; fi`
     case 'python':
       return `pip install -r requirements.txt 2>/dev/null; python -m uvicorn main:app --host 0.0.0.0 --port ${port}`
     case 'go':
@@ -25,7 +25,7 @@ export function serveCommand(framework: string, documentRoot: string | null, por
     case 'rufast':
       return `cargo build --release 2>/dev/null; ./target/release/app`
     default:
-      return `npm install --omit=dev 2>/dev/null; npm start`
+      return `if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile 2>/dev/null || pnpm install; pnpm start; else npm install --omit=dev 2>/dev/null; npm start; fi`
   }
 }
 

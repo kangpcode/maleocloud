@@ -19,6 +19,7 @@ import { getSettings, updateSettings } from '../lib/settings.ts'
 import { maleodStatus } from '../lib/maleod.ts'
 import { gungnirVersion, GUNGNIR_VERSION } from '../lib/gungnir-version.ts'
 import { fetchCatalog } from '../lib/catalog.ts'
+import { getLicense, activateLicense } from '../lib/license.ts'
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
