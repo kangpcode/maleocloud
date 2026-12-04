@@ -74,13 +74,22 @@ NODE_MIN_MAJOR=22
 
 trap 'die "installer failed at line $LINENO"' ERR
 
-if [[ $EUID -ne 0 ]]; then
-  warn "not running as root — switching to user-mode install (Codespaces/Colab/Kaggle)"
-  exec bash "$(dirname "${BASH_SOURCE[0]}")/user-install.sh" "$@"
-fi
-if [[ ! -d /run/systemd/system ]]; then
-  warn "systemd not detected — switching to user-mode install (SQLite, no PostgreSQL)"
-  exec bash "$(dirname "${BASH_SOURCE[0]}")/user-install.sh" "$@"
+if [[ $EUID -ne 0 || ! -d /run/systemd/system ]]; then
+  warn "user-mode install (no root/systemd) — SQLite, no PostgreSQL"
+  self="${BASH_SOURCE[0]:-$0}"
+  repo="$(cd "$(dirname "$self")/../.." 2>/dev/null && pwd || true)"
+  if [[ -z "$repo" || ! -f "$repo/package.json" ]]; then
+    tmp="$(mktemp -d)"
+    git clone --depth 1 https://github.com/kangpcode/maleocloud "$tmp/maleocloud" 2>/dev/null || true
+    [[ -f "$tmp/maleocloud/package.json" ]] && repo="$tmp/maleocloud"
+  fi
+  if [[ -n "$repo" && -f "$repo/infra/install/user-install.sh" ]]; then
+    MALEO_REPO="$repo" exec bash "$repo/infra/install/user-install.sh" "$@"
+  fi
+  # Last resort: fetch user-install.sh and run it in the current directory.
+  t="$(mktemp)"
+  curl -fsSL "https://raw.githubusercontent.com/kangpcode/maleocloud/main/infra/install/user-install.sh" -o "$t" || die "could not fetch user-install.sh"
+  MALEO_REPO="$repo" exec bash "$t" "$@"
 fi
 [[ -r /etc/os-release ]] || die "unsupported distribution: /etc/os-release missing"
 . /etc/os-release 2>/dev/null || true
