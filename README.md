@@ -115,8 +115,9 @@ Panel modules added on top of the phases above:
 ## Verification (what was actually run)
 
 ```bash
-npm run typecheck   # shared-types + core-api (tsc) + panel (vue-tsc)
-npm run build       # shared-types dist, panel Vite build, Astro static build
+npm run typecheck     # shared-types + core-api (tsc) + panel (vue-tsc) + VS Code extension
+npm run check:schema  # SQLite migrations vs infra/postgres/001_schema.sql (tables and columns)
+npm run build         # shared-types dist, panel Vite build, Astro static build
 npm run seed:demo
 curl -sI http://127.0.0.1:8787/healthz   # X-Powered-By: MaleoCloud, Server: Gungnir/0.9 (MaleoCloud)
 ```

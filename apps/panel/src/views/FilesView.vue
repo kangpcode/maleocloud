@@ -35,6 +35,19 @@ const projectId = computed(() => String(route.params.projectId))
 
 const project = ref<Project | null>(null)
 const files = ref<ProjectFile[]>([])
+interface ArtifactFile {
+  path: string
+  sha256: string
+  size: number
+}
+interface ArtifactInfo {
+  deploymentId: string | null
+  status: string | null
+  framework: string | null
+  commitRef?: string | null
+  files: ArtifactFile[]
+}
+const artifact = ref<ArtifactInfo | null>(null)
 const loading = ref(true)
 const error = ref('')
 const query = ref('')
@@ -60,6 +73,10 @@ const filtered = computed(() => {
   return files.value.filter((file) => file.path.toLowerCase().includes(term))
 })
 
+function doDownloadArtifact(file: ArtifactFile): void {
+  void download(`/api/v1/projects/${projectId.value}/artifact-files/${file.path}`, file.path.split('/').pop() ?? 'file')
+}
+
 async function load(): Promise<void> {
   loading.value = true
   try {
@@ -67,6 +84,7 @@ async function load(): Promise<void> {
     project.value = projectResult.project
     const result = await api<{ files: ProjectFile[] }>(`/api/v1/projects/${projectId.value}/files`)
     files.value = result.files
+    artifact.value = await api<ArtifactInfo>(`/api/v1/projects/${projectId.value}/artifact-files`).catch(() => null)
     error.value = ''
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Unable to load files'
@@ -211,6 +229,30 @@ useRefresh(load)
 
     <p v-if="error" class="alert alert--error">{{ error }}</p>
     <p v-if="uploadError" class="alert alert--error">{{ uploadError }}</p>
+
+    <MCard
+      v-if="artifact && artifact.files.length"
+      title="Imported files"
+      :subtitle="`From ${artifact.framework ?? 'deployment'} · ${artifact.files.length} file(s)${artifact.commitRef ? ' · commit ' + artifact.commitRef.slice(0, 8) : ''}`"
+      flush
+    >
+      <div class="table-wrap">
+        <table class="lg">
+          <thead><tr><th>Path</th><th>Size</th><th aria-label="Actions" /></tr></thead>
+          <tbody>
+            <tr v-for="file in artifact.files" :key="file.sha256 + file.path">
+              <td data-label="Path"><span class="mono small">{{ file.path }}</span></td>
+              <td data-label="Size"><span class="tiny">{{ bytes(file.size) }}</span></td>
+              <td data-label="">
+                <div class="row" style="justify-content: flex-end">
+                  <MButton size="sm" variant="ghost" @click="doDownloadArtifact(file)"><Download :size="13" /></MButton>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </MCard>
 
     <MCard flush>
       <div class="toolbar">

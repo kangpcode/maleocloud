@@ -236,6 +236,8 @@ export function registerFileRoutes(app: FastifyInstance): void {
       ip: request.ip,
     })
     return { ok: true }
+  })
+
   // Artifact files (read-only) — the files of the latest deployment, e.g. a
   // Git import. These come from the content-addressed artifact store.
   app.get('/api/v1/projects/:projectId/artifact-files', async (request) => {

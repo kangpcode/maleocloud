@@ -201,7 +201,10 @@ useRefresh(load)
           <div v-for="shift in data?.activeShift ?? []" :key="shift.id" class="list-row">
             <CalendarClock :size="15" class="muted" />
             <div class="grow">
-              <div class="small strong">{{ shift.template_name }} · {{ shift.user_name }}</div>
+              <div class="row wrap shift-title">
+                <span class="small strong">{{ shift.template_name }}</span>
+                <span class="small shift-person">{{ shift.user_name }}</span>
+              </div>
               <div class="tiny faint mono">{{ shift.start_time }}–{{ shift.end_time }}</div>
             </div>
             <MPill :status="shift.status" />
@@ -297,6 +300,20 @@ useRefresh(load)
 .node-title > .strong {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.shift-title {
+  gap: 6px;
+}
+.shift-person {
+  font-weight: 500;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  /* Stack the assignee under the shift name instead of squeezing the row. */
+  .shift-person {
+    display: block;
+    flex-basis: 100%;
+  }
 }
 .node-live {
   display: flex;
