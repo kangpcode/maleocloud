@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Download, Package, RefreshCw, Rocket, ServerCog } from 'lucide-vue-next'
+import { Download, RefreshCw, Rocket, ServerCog } from 'lucide-vue-next'
 import MCard from '@maleo/ui/components/MCard.vue'
 import MButton from '@maleo/ui/components/MButton.vue'
 import MSheet from '@maleo/ui/components/MSheet.vue'
