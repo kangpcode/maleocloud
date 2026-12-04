@@ -419,7 +419,8 @@ useRefresh(load)
 }
 
 .break {
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 @media (max-width: 900px) {

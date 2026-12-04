@@ -13,6 +13,7 @@ interface Settings {
   panelDomain: string
   apiDomain: string
   fallbackDomain: string
+  projectDomain: string
   region: string
   acmeEmail: string
   updatedAt: string
@@ -24,6 +25,7 @@ const settings = reactive<Settings>({
   panelDomain: '',
   apiDomain: '',
   fallbackDomain: '',
+  projectDomain: '',
   region: '',
   acmeEmail: '',
   updatedAt: '',
@@ -60,6 +62,7 @@ async function save(): Promise<void> {
           panelDomain: settings.panelDomain.trim(),
           apiDomain: settings.apiDomain.trim(),
           fallbackDomain: settings.fallbackDomain.trim(),
+          projectDomain: settings.projectDomain.trim(),
           region: settings.region.trim(),
           acmeEmail: settings.acmeEmail.trim(),
         },
@@ -99,7 +102,8 @@ useRefresh(load)
     <div class="alert alert--info">
       <ShieldAlert :size="16" />
       Saving regenerates the live Gungnirfile and hot-reloads Gungnir (SIGHUP). The main domain is the canonical
-      portal host; the fallback domain serves a branded page for unmatched hosts.
+      portal host; the fallback domain serves a branded page for unmatched hosts; the default project domain is the
+      base for automatic per-project subdomains (e.g. <code>my-app.maleo.app</code>).
     </div>
 
     <MCard v-if="error" class="pad">
@@ -119,6 +123,9 @@ useRefresh(load)
         </MField>
         <MField label="Fallback domain" for-id="fallback-domain" hint="Branded catch-all page for unmatched hosts">
           <input id="fallback-domain" v-model="settings.fallbackDomain" class="input mono" placeholder="fallback.maleocloud.id" />
+        </MField>
+        <MField label="Default project domain" for-id="project-domain" hint="Base domain for automatic project subdomains, e.g. my-app.maleo.app">
+          <input id="project-domain" v-model="settings.projectDomain" class="input mono" placeholder="maleo.app" />
         </MField>
         <MField label="Region" for-id="region" hint="Edge region code, e.g. id-bdg-1">
           <input id="region" v-model="settings.region" class="input mono" placeholder="id-bdg-1" />

@@ -358,6 +358,13 @@ export const platformSettingsSchema = z.object({
     .min(3)
     .max(253)
     .regex(/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/, 'Invalid fallback domain'),
+  projectDomain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3)
+    .max(253)
+    .regex(/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/, 'Invalid project domain'),
   region: z.string().trim().min(3).max(40),
   acmeEmail: z.string().trim().email().max(254),
 })

@@ -214,7 +214,7 @@ useRefresh(load)
 
     <MSheet :open="createOpen" title="New project" subtitle="Runtime detection runs on the first artifact" @close="createOpen = false">
       <div class="stack-sm">
-        <MField label="Project name" for-id="name">
+        <MField label="Project name" for-id="name" hint="You'll get an automatic subdomain like my-app.maleo.app — add custom domains anytime">
           <input id="name" v-model="name" class="input" placeholder="checkout-api" @keyup.enter="create" />
         </MField>
         <MField label="Framework" for-id="framework" hint="Auto-detect inspects your first artifact and locks the runtime automatically">

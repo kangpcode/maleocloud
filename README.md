@@ -54,6 +54,17 @@ npm run dev:gateway           # :3000  unified entry point
 
 Open `http://localhost:3000/` for the portal and `http://localhost:3000/app/` for the panel.
 
+### Platform settings (Superadmin)
+
+`Ops → Platform Settings` (Superadmin only) controls the edge identity at runtime:
+main/portal domain, panel domain, API domain, fallback domain, **default project
+domain**, region and ACME contact. Saving regenerates the live Gungnirfile and
+hot-reloads Gungnir via `SIGHUP`.
+
+Projects get an **automatic Vercel-style subdomain** under the default project
+domain (e.g. `my-app.maleo.app`, `my-app-2.maleo.app` on collision); custom
+domains can be added per project at any time.
+
 ### Demo accounts (`npm run seed:demo`, password `MaleoCloud-Dev-2026`)
 
 All 8 RBAC roles are covered. See [AKUN.md](AKUN.md) for full details.

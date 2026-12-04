@@ -14,6 +14,7 @@ import { encryptSecret, decryptSecret, maskSecret } from '../lib/crypto.ts'
 import { audit } from '../lib/audit.ts'
 import { emit } from '../lib/events.ts'
 import { writeGungnirfile } from '../lib/gungnirfile.ts'
+import { getSettings } from '../lib/settings.ts'
 
 export interface PlanRow {
   code: string
@@ -113,6 +114,22 @@ export function resolveProjectFramework(input: {
   return input.framework
 }
 
+/**
+ * Mint a globally-unique automatic subdomain for a project under the
+ * Superadmin-configured project domain (Vercel-style), e.g. `my-app.maleo.app`.
+ * Falls back to `my-app-2.maleo.app`, `-3`, … on collision.
+ */
+export function uniqueProjectHostname(slug: string, projectDomain: string): string {
+  const base = `${slug}.${projectDomain}`
+  let host = base
+  let suffix = 1
+  while (one('SELECT 1 FROM hosting_routes WHERE hostname = ?', host)) {
+    suffix += 1
+    host = `${slug}-${suffix}.${projectDomain}`
+  }
+  return host
+}
+
 export function registerProjectRoutes(app: FastifyInstance): void {
   app.get('/api/v1/projects', async (request) => {
     const context = authenticate(request)
@@ -179,6 +196,8 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     const id = newId('prj')
     const now = nowIso()
     const framework = resolveProjectFramework({ framework: payload.framework, customFramework: payload.customFramework })
+    const projectDomain = getSettings().projectDomain || 'maleo.app'
+    const hostname = uniqueProjectHostname(slug, projectDomain)
     const node = one<{ id: string }>("SELECT id FROM hosting_nodes WHERE status = 'online' ORDER BY name LIMIT 1")
 
     tx(() => {
@@ -201,7 +220,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
          VALUES (?, ?, ?, '/', 1, ?, ?)`,
         newId('rte'),
         id,
-        `${slug}-${orgId.slice(-4)}.maleo.app`,
+        hostname,
         now,
         now,
       )
