@@ -17,6 +17,8 @@ export default defineConfig({
       allowedHosts: [...(process.env.MALEO_PREVIEW_HOST ? [process.env.MALEO_PREVIEW_HOST] : []), 'localhost', '127.0.0.1'],
       proxy: {
         '/api': { target: 'http://127.0.0.1:8787', changeOrigin: false },
+        '/app': { target: 'http://127.0.0.1:5173', changeOrigin: false, ws: true },
+        '/healthz': { target: 'http://127.0.0.1:8787', changeOrigin: false },
       },
     },
   },
