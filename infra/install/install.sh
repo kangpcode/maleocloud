@@ -4,6 +4,9 @@
 #   curl -sSL https://get.maleocloud.id | sudo bash
 #   # or straight from GitHub (no release server needed):
 #   curl -sSL https://raw.githubusercontent.com/kangpcode/maleocloud/main/infra/install/install.sh | sudo bash
+#   # choose an install mode (individual | organization | whmcs | enterprise):
+#   sudo MALEO_INSTALL_MODE=individual bash infra/install/install.sh
+#   sudo bash infra/install/install.sh --mode organization
 #
 # Installs: Gungnir (edge), maleod (host daemon), core-api (control plane),
 # the built panel/portal assets, PostgreSQL, Redis, and systemd units.
@@ -23,6 +26,21 @@ MALEO_PORTAL_DOMAIN="${MALEO_PORTAL_DOMAIN:-${MALEO_DOMAIN}}"
 MALEO_SERVER_IP="${MALEO_SERVER_IP:-}"
 MALEO_ACME_EMAIL="${MALEO_ACME_EMAIL:-ops@${MALEO_DOMAIN}}"
 MALEO_USER="maleocloud"
+
+# Install mode: individual (single user, no WHMCS) | organization | whmcs | enterprise.
+# Override with MALEO_INSTALL_MODE=<mode> or `--mode <mode>`.
+MALEO_INSTALL_MODE="${MALEO_INSTALL_MODE:-individual}"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --mode) MALEO_INSTALL_MODE="${2:-individual}"; shift 2 ;;
+    --mode=*) MALEO_INSTALL_MODE="${1#--mode=}"; shift ;;
+    *) shift ;;
+  esac
+done
+case "$MALEO_INSTALL_MODE" in
+  individual|organization|whmcs|enterprise) ;;
+  *) warn "unknown install mode '$MALEO_INSTALL_MODE', using individual"; MALEO_INSTALL_MODE=individual ;;
+esac
 MALEO_HOME="/opt/maleocloud"
 MALEO_STATE="/var/lib/maleocloud"
 MALEO_ETC="/etc/maleocloud"
@@ -189,6 +207,7 @@ MALEO_SERVER_IP=${MALEO_SERVER_IP}
 MALEO_REGION=${MALEO_REGION}
 MALEO_NODE_NAME=${MALEO_NODE_NAME:-$(hostname)}
 MALEO_NODE_REGION=${MALEO_REGION}
+MALEO_INSTALL_MODE=${MALEO_INSTALL_MODE}
 MALEO_SECRET_KEY=${secret}
 MALEO_DB_PATH=${MALEO_STATE}/maleocloud.sqlite
 MALEO_ARTIFACT_ROOT=${MALEO_STATE}
@@ -311,6 +330,7 @@ MaleoCloud ${MALEO_VERSION} installed — region ${MALEO_REGION}
   Portal     https://${MALEO_PORTAL_DOMAIN}
   Data       ${MALEO_STATE}
   Server IP  ${MALEO_SERVER_IP:-auto-detect}
+  Mode       ${MALEO_INSTALL_MODE}
 
 Next steps
   1. Set MALEO_BOOTSTRAP_PASSWORD in ${MALEO_ETC}/maleocloud.env
@@ -332,3 +352,14 @@ Notes
   - This installer does not configure the VS Code extension or the CLI release
     signing keys; both are published separately from the GitHub release.
 SUMMARY
+
+case "$MALEO_INSTALL_MODE" in
+  individual)
+    log "mode: individual — single-user, no WHMCS, no team billing automation" ;;
+  organization)
+    log "mode: organization — multi-tenant teams, RBAC, shared billing" ;;
+  whmcs)
+    warn "mode: whmcs — install the WHMCS module separately; billing automation hooks enabled" ;;
+  enterprise)
+    log "mode: enterprise — dedicated nodes, SSO/private Git, stealth headers" ;;
+esac

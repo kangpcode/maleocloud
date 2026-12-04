@@ -64,6 +64,15 @@ curl -sSL https://raw.githubusercontent.com/kangpcode/maleocloud/main/infra/inst
 Installs Gungnir 0.3.0, maleod, the control plane, panel + portal, PostgreSQL and
 Redis, then enables the systemd units. Re-run to upgrade.
 
+Choose an install mode (default `individual`, no WHMCS):
+
+```bash
+sudo MALEO_INSTALL_MODE=individual   bash infra/install/install.sh   # single user
+sudo MALEO_INSTALL_MODE=organization bash infra/install/install.sh   # teams + RBAC
+sudo MALEO_INSTALL_MODE=whmcs        bash infra/install/install.sh   # + WHMCS billing hooks
+sudo MALEO_INSTALL_MODE=enterprise   bash infra/install/install.sh   # dedicated/SSO/stealth
+```
+
 ### Platform settings (Superadmin)
 
 `Ops → Platform Settings` (Superadmin only) controls the edge identity at runtime:
