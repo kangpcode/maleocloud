@@ -48,27 +48,35 @@ export function getLicense(): License {
   }
 }
 
-/** Best-effort verify a license key against the upstream portal. */
-async function verifyWithPortal(key: string): Promise<boolean> {
+interface PortalVerifyResponse {
+  valid?: boolean
+  plan?: string
+  expiresAt?: string
+  data?: { valid?: boolean; expiresAt?: string; plan?: string } | null
+}
+
+/** Verify a license key against the PhoeniXServ portal. Returns the parsed response or null on failure. */
+async function verifyWithPortal(key: string): Promise<PortalVerifyResponse | null> {
   try {
     const base = env.MALEO_CATALOG_URL.replace(/\/+$/, '')
     const response = await fetch(`${base}/api/v1/license/verify`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': key },
       body: JSON.stringify({ key }),
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(5000),
     })
-    if (!response.ok) return false
-    const json = (await response.json()) as { valid?: boolean }
-    return json.valid === true
+    if (!response.ok) return null
+    return (await response.json()) as PortalVerifyResponse
   } catch {
-    return false
+    return null
   }
 }
 
 /**
  * Activate a license key. Offline keys (maleo_/phx_) are accepted by shape;
  * Pro/Enterprise is derived from the key. Free Hobby is always active.
+ * When the PhoeniXServ portal confirms `valid: true`, provider is set to
+ * `portal-phxserv` and the portal's expiry (if any) is honoured.
  */
 export async function activateLicense(rawKey: string): Promise<License> {
   const key = rawKey.trim()
@@ -81,9 +89,14 @@ export async function activateLicense(rawKey: string): Promise<License> {
   else if (lower.includes('plus')) plan = 'plus'
   else if (lower.includes('community')) plan = 'community'
 
-  const verified = await verifyWithPortal(key)
+  const portal = await verifyWithPortal(key)
+  const verified = portal !== null && (portal.valid === true || portal.data?.valid === true)
   const now = new Date()
-  const expires = new Date(now.getTime() + 365 * 86_400_000).toISOString()
+  const portalExpires = portal?.expiresAt ?? portal?.data?.expiresAt
+  const expires = portalExpires && !Number.isNaN(Date.parse(portalExpires))
+    ? new Date(portalExpires).toISOString()
+    : new Date(now.getTime() + 365 * 86_400_000).toISOString()
+
   run(
     `UPDATE identity_platform_license
         SET plan = ?, status = 'active', provider = ?, license_key = ?, activated_at = ?, expires_at = ?

@@ -136,3 +136,62 @@ export async function fetchCatalog(force = false): Promise<CatalogResult> {
   cache = { at: Date.now(), result }
   return result
 }
+export interface PortalPlugin {
+  code: string
+  slug: string
+  name: string
+  category: string
+  version: string
+  tier: string
+  description: string
+  author: string
+  source: string
+}
+
+let pluginCache: { at: number; items: PortalPlugin[]; source: string } | null = null
+const PLUGIN_TTL_MS = 5 * 60_000
+
+function normalizePlugin(item: Record<string, unknown>, source: string): PortalPlugin {
+  return {
+    code: String(item.code ?? item.slug ?? item.id ?? ''),
+    slug: String(item.slug ?? item.code ?? item.id ?? ''),
+    name: String(item.name ?? item.title ?? item.code ?? ''),
+    category: String(item.category ?? item.type ?? 'plugin'),
+    version: String(item.version ?? 'latest'),
+    tier: String(item.tier ?? 'community'),
+    description: String(item.description ?? item.summary ?? ''),
+    author: String(item.author ?? item.owner ?? ''),
+    source,
+  }
+}
+
+/** Fetch the PhoeniXServ cloud plugin marketplace catalog. */
+export async function fetchPortalMarketplace(force = false): Promise<{ source: string; items: PortalPlugin[]; count: number; error?: string }> {
+  if (!force && pluginCache && Date.now() - pluginCache.at < PLUGIN_TTL_MS) {
+    return { source: pluginCache.source, items: pluginCache.items, count: pluginCache.items.length }
+  }
+  const base = env.MALEO_CATALOG_URL.replace(/\/+$/, '')
+  const endpoints = [`${base}/api/v1/marketplace/catalog`, `${base}/api/v1/marketplace`]
+  const headers: Record<string, string> = { accept: 'application/json', 'user-agent': 'maleocloud-marketplace/1.0' }
+  if (env.MALEO_CATALOG_KEY) {
+    headers['x-api-key'] = env.MALEO_CATALOG_KEY
+    headers.authorization = `Bearer ${env.MALEO_CATALOG_KEY}`
+  }
+  for (const url of endpoints) {
+    try {
+      const response = await fetch(url, { headers, signal: AbortSignal.timeout(4000) })
+      if (!response.ok) continue
+      const json = (await response.json()) as unknown
+      const items = normalizeItems(json)
+      if (!items.length) continue
+      const normalized = items
+        .map((item) => normalizePlugin(item, url))
+        .filter((entry) => entry.code)
+      pluginCache = { at: Date.now(), items: normalized, source: url }
+      return { source: url, items: normalized, count: normalized.length }
+    } catch (error) {
+      logger.debug('portal marketplace endpoint failed', { url, message: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  return { source: base, items: [], count: 0, error: 'no marketplace endpoint reachable' }
+}
