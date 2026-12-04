@@ -56,6 +56,7 @@ interface TreeNode {
   path: string
   children: Map<string, TreeNode>
   file?: ProjectFile
+  artifact?: ArtifactFile
 }
 
 const route = useRoute()
@@ -111,13 +112,37 @@ const language = computed(() => {
 function buildTree(list: ProjectFile[]): TreeNode {
   const root: TreeNode = { name: '', path: '', children: new Map() }
   for (const file of list) {
-    const parts = file.path.split('/')
+    const parts = file.path.split('/').filter(Boolean)
+    if (!parts.length) continue
     let node = root
     parts.forEach((part, index) => {
       const isLeaf = index === parts.length - 1
       const path = parts.slice(0, index + 1).join('/')
       if (!node.children.has(part)) {
         node.children.set(part, { name: part, path, children: new Map(), file: isLeaf ? file : undefined })
+      } else if (isLeaf) {
+        const existing = node.children.get(part)!
+        existing.file = file
+      }
+      node = node.children.get(part)!
+    })
+  }
+  return root
+}
+function buildArtifactTree(list: ArtifactFile[]): TreeNode {
+  const root: TreeNode = { name: '', path: '', children: new Map() }
+  for (const file of list) {
+    const parts = file.path.split('/').filter(Boolean)
+    if (!parts.length) continue
+    let node = root
+    parts.forEach((part, index) => {
+      const isLeaf = index === parts.length - 1
+      const path = parts.slice(0, index + 1).join('/')
+      if (!node.children.has(part)) {
+        node.children.set(part, { name: part, path, children: new Map(), artifact: isLeaf ? file : undefined })
+      } else if (isLeaf) {
+        const existing = node.children.get(part)!
+        existing.artifact = file
       }
       node = node.children.get(part)!
     })
@@ -125,6 +150,8 @@ function buildTree(list: ProjectFile[]): TreeNode {
   return root
 }
 const tree = computed(() => buildTree(files.value))
+const artifactFiles = computed(() => [...(artifact.value?.files ?? [])].sort((a, b) => a.path.localeCompare(b.path)))
+const artifactTree = computed(() => buildArtifactTree(artifactFiles.value))
 interface FlatNode {
   node: TreeNode
   depth: number
@@ -146,7 +173,7 @@ const visibleNodes = computed<FlatNode[]>(() => {
       const aFolder = a.children.size > 0
       const bFolder = b.children.size > 0
       if (aFolder !== bFolder) return aFolder ? -1 : 1
-      return a.name.localeCompare(b.name)
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
     })
   const walk = (map: Map<string, TreeNode>, depth: number): void => {
     for (const node of sorted(map)) {
@@ -157,10 +184,37 @@ const visibleNodes = computed<FlatNode[]>(() => {
   walk(tree.value.children, 0)
   return out
 })
+const visibleArtifactNodes = computed<FlatNode[]>(() => {
+  const term = query.value.trim().toLowerCase()
+  if (term) {
+    return artifactFiles.value
+      .filter((file) => file.path.toLowerCase().includes(term))
+      .sort((a, b) => a.path.localeCompare(b.path))
+      .map((file) => ({
+        node: { name: file.path, path: file.path, children: new Map<string, TreeNode>(), artifact: file },
+        depth: 0,
+      }))
+  }
+  const out: FlatNode[] = []
+  const sorted = (map: Map<string, TreeNode>): TreeNode[] =>
+    [...map.values()].sort((a, b) => {
+      const aFolder = a.children.size > 0
+      const bFolder = b.children.size > 0
+      if (aFolder !== bFolder) return aFolder ? -1 : 1
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+    })
+  const walk = (map: Map<string, TreeNode>, depth: number): void => {
+    for (const node of sorted(map)) {
+      out.push({ node, depth })
+      if (node.children.size && expanded.value.has(`imp:${node.path}`)) walk(node.children, depth + 1)
+    }
+  }
+  walk(artifactTree.value.children, 0)
+  return out
+})
 const filteredArtifact = computed(() => {
   const term = query.value.trim().toLowerCase()
-  const list = [...(artifact.value?.files ?? [])].sort((a, b) => a.path.localeCompare(b.path))
-  return term ? list.filter((file) => file.path.toLowerCase().includes(term)) : list
+  return term ? artifactFiles.value.filter((file) => file.path.toLowerCase().includes(term)) : artifactFiles.value
 })
 
 function isText(file: ProjectFile): boolean {
@@ -172,6 +226,30 @@ function toggle(path: string): void {
   else next.add(path)
   expanded.value = next
 }
+function toggleArtifact(path: string): void {
+  const key = `imp:${path}`
+  const next = new Set(expanded.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  expanded.value = next
+}
+function collectFolderPaths(map: Map<string, TreeNode>, prefix = ''): string[] {
+  const out: string[] = []
+  for (const node of map.values()) {
+    if (node.children.size) {
+      out.push(node.path)
+      out.push(...collectFolderPaths(node.children))
+    }
+  }
+  return out
+}
+function autoExpand(): void {
+  if (expanded.value.size > 0) return
+  const paths = collectFolderPaths(tree.value.children)
+  const keys = new Set(paths)
+  for (const p of collectFolderPaths(artifactTree.value.children)) keys.add(`imp:${p}`)
+  expanded.value = keys
+}
 
 async function load(): Promise<void> {
   loading.value = true
@@ -182,6 +260,7 @@ async function load(): Promise<void> {
     files.value = result.files
     artifact.value = await api<ArtifactInfo>(`/api/v1/projects/${projectId.value}/artifact-files`).catch(() => null)
     error.value = ''
+    autoExpand()
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Unable to load files'
   } finally {
@@ -426,17 +505,18 @@ useRefresh(load)
       <aside class="fm__tree">
         <div class="fm__search">
           <Search :size="14" />
-          <input v-model="query" placeholder="Filter" aria-label="Filter files" />
+          <input v-model="query" placeholder="Filter files…" aria-label="Filter files" />
         </div>
         <div class="fm__scroll">
           <div v-if="loading" class="fm__hint">Loading…</div>
           <template v-else>
-            <div v-for="row in visibleNodes" :key="row.node.path">
+            <div class="fm__section-title">Project files</div>
+            <div v-for="row in visibleNodes" :key="row.node.path" class="fm__node" :style="{ '--depth': row.depth }">
               <button
                 v-if="row.node.children.size"
                 class="fm__row fm__folder"
                 :class="{ open: expanded.has(row.node.path) }"
-                :style="{ paddingLeft: 8 + row.depth * 14 + 'px' }"
+                :style="{ paddingLeft: 8 + row.depth * 16 + 'px' }"
                 @click="toggle(row.node.path)"
               >
                 <ChevronRight :size="13" class="fm__caret" />
@@ -448,7 +528,7 @@ useRefresh(load)
                 v-else
                 class="fm__row fm__file"
                 :class="{ active: openFile?.id === row.node.file?.id }"
-                :style="{ paddingLeft: 8 + row.depth * 14 + 'px' }"
+                :style="{ paddingLeft: 8 + row.depth * 16 + 'px' }"
                 @click="row.node.file && open(row.node.file)"
               >
                 <FileText :size="14" />
@@ -456,24 +536,37 @@ useRefresh(load)
               </button>
             </div>
             <MEmpty v-if="!files.length" compact title="No files" description="Create or upload a file." />
-          </template>
-        </div>
-        <div v-if="filteredArtifact.length" class="fm__imported">
-          <div class="fm__imported-title">Imported (read-only)</div>
-          <div class="fm__scroll">
-            <div
-              v-for="file in filteredArtifact"
-              :key="file.sha256 + file.path"
-              class="fm__row fm__file"
-              :class="{ active: editingArtifact && openFile?.path === file.path }"
-            >
-              <button class="fm__open" @click="openArtifact(file)">
-                <FileText :size="14" />
-                <span class="fm__name">{{ file.path }}</span>
-              </button>
-              <button class="fm__icon" title="Download" @click="downloadArtifact(file)"><Download :size="13" /></button>
+
+            <div v-if="filteredArtifact.length" class="fm__imported">
+              <div class="fm__section-title">Imported (read-only)</div>
+              <div v-for="row in visibleArtifactNodes" :key="'imp:' + row.node.path" class="fm__node">
+                <button
+                  v-if="row.node.children.size"
+                  class="fm__row fm__folder"
+                  :class="{ open: expanded.has('imp:' + row.node.path) }"
+                  :style="{ paddingLeft: 8 + row.depth * 16 + 'px' }"
+                  @click="toggleArtifact(row.node.path)"
+                >
+                  <ChevronRight :size="13" class="fm__caret" />
+                  <Folder v-if="!expanded.has('imp:' + row.node.path)" :size="14" />
+                  <FolderOpen v-else :size="14" />
+                  <span class="fm__name">{{ row.node.name }}</span>
+                </button>
+                <div
+                  v-else
+                  class="fm__row fm__file"
+                  :class="{ active: editingArtifact && openFile?.path === row.node.artifact?.path }"
+                  :style="{ paddingLeft: 8 + row.depth * 16 + 'px' }"
+                >
+                  <button class="fm__open" @click="row.node.artifact && openArtifact(row.node.artifact)">
+                    <FileText :size="14" />
+                    <span class="fm__name">{{ row.node.name }}</span>
+                  </button>
+                  <button v-if="row.node.artifact" class="fm__icon" title="Download" @click="downloadArtifact(row.node.artifact)"><Download :size="13" /></button>
+                </div>
+              </div>
             </div>
-          </div>
+          </template>
         </div>
       </aside>
 
@@ -634,8 +727,16 @@ useRefresh(load)
 .fm__indent { padding-left: 14px; }
 .fm__icon { margin-left: auto; border: none; background: transparent; cursor: pointer; color: var(--ink-faint); }
 .fm__hint { padding: 16px; font-size: 13px; color: var(--ink-faint); }
-.fm__imported { border-top: 1px solid var(--glass-border); }
-.fm__imported-title { padding: 8px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-faint); }
+.fm__section-title {
+  padding: 10px 8px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+.fm__imported { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--glass-border); }
+.fm__node { display: block; }
 .fm__empty { display: grid; place-items: center; flex: 1; }
 .fm__bar {
   display: flex;
