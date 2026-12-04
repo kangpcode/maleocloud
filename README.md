@@ -55,13 +55,18 @@ Open `http://localhost:3000/` for the portal and `http://localhost:3000/app/` fo
 
 ### Demo accounts (`npm run seed:demo`, password `MaleoCloud-Dev-2026`)
 
+All 8 RBAC roles are covered. See [AKUN.md](AKUN.md) for full details.
+
 | Account | Role | What it shows |
 | --- | --- | --- |
 | `founder@maleocloud.id` | Superadmin | Everything, including verification queues and KPI targets |
-| `demo@maleocloud.id` | Organization owner (Pro) | Three projects, deployments, invoices, Community application |
 | `noc@maleocloud.id` | NOC / SRE | Nodes, incidents, shift check-in, maintenance timeline |
 | `support@maleocloud.id` | Support & Billing | Manual transfer queue, Community queue, SLA tasks |
 | `ops@maleocloud.id` | Ops Manager | Roster, swap approvals, KPI records, task board |
+| `demo@maleocloud.id` | Organization owner (Pro) | Three projects, deployments, invoices, Community application |
+| `dev@maleocloud.id` | Team developer (Nusantara Labs) | Deploy/env/logs, no billing or org deletion |
+| `billing@maleocloud.id` | Billing viewer (Nusantara Labs) | Invoices and PDF receipts only |
+| `solo@maleocloud.id` | Individual (Hobby) | Standalone personal workspace |
 
 The seeder is idempotent: it exits early if `demo@maleocloud.id` already exists. It
 writes through the real services — Argon2id hashes, the artifact store (so
