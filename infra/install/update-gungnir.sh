@@ -22,6 +22,12 @@ die()  { printf '\033[1;31m[maleo]\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "run as root: sudo bash $0"
 
+# Load the Rust env if rustup is installed but not on PATH (fresh sudo session).
+if ! command -v cargo >/dev/null 2>&1 && [[ -f "$HOME/.cargo/env" ]]; then
+  # shellcheck disable=SC1090
+  . "$HOME/.cargo/env"
+fi
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -31,7 +37,16 @@ if curl -fsSL "$RELEASE/gungnir-linux-${ARCH}" -o "$tmp/gungnir" 2>/dev/null; th
   install -m 0755 "$tmp/gungnir" /usr/local/bin/gungnir
   installed_ok=1
 else
-  warn "no release binary for ${VERSION}; building from source (requires Rust/cargo)"
+  warn "no release binary for ${VERSION}; building from source"
+  if ! command -v cargo >/dev/null 2>&1; then
+    log "installing build toolchain and Rust (rustup)"
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq
+    apt-get install -y -qq build-essential pkg-config libssl-dev curl ca-certificates >/dev/null
+    curl -sSf https://sh.rustup.rs | sh -s -- -y >/dev/null
+    # shellcheck disable=SC1090
+    . "$HOME/.cargo/env"
+  fi
   if command -v cargo >/dev/null 2>&1; then
     if git clone --depth 1 --branch "v${VERSION}" https://github.com/kangpcode/gungnir "$tmp/gungnir-src" 2>/dev/null \
        || git clone --depth 1 https://github.com/kangpcode/gungnir "$tmp/gungnir-src"; then
