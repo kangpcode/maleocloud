@@ -59,7 +59,7 @@ export function renderGungnirfile(routes: GunngirRouteRow[], options: RenderOpti
     `# region ${region}`,
     '# ===========================================================================',
     '',
-    'global {',
+    '{',
     '  http_port 80',
     '  https_port 443',
     '  auto_https on',
