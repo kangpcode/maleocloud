@@ -5,6 +5,8 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig({
   base: '/app/',
   plugins: [vue()],
+  // Pre-bundle the core singletons so HMR never produces duplicate instances.
+  optimizeDeps: { include: ['vue', 'vue-router', 'pinia'] },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

@@ -1,5 +1,5 @@
 import { createApp } from 'vue'
-import { createPinia } from 'pinia'
+import { createPinia, setActivePinia } from 'pinia'
 import App from './App.vue'
 import { router } from './router.ts'
 import '@maleo/ui/tokens.css'
@@ -7,7 +7,11 @@ import '@maleo/ui/glass.css'
 import './styles/app.css'
 
 const app = createApp(App)
-app.use(createPinia())
+const pinia = createPinia()
+// Set the active Pinia before the router's initial navigation runs its guards,
+// so stores resolve even if module/HMR ordering is unusual.
+setActivePinia(pinia)
+app.use(pinia)
 app.use(router)
 
 // Wait for the initial route (and its lazily imported view) before mounting, so

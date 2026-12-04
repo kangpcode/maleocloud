@@ -71,23 +71,23 @@
   <text x="96" y="300" font-family="'DejaVu Sans', 'Segoe UI', sans-serif" font-size="72" font-weight="700" fill="#FFFFFF" letter-spacing="-2">
     MaleoCloud
   </text>
-  <text x="96" y="356" font-family="'DejaVu Sans', 'Segoe UI', sans-serif" font-size="30" font-weight="400" fill="#BFD3F5">
+  <text x="96" y="354" font-family="'DejaVu Sans', 'Segoe UI', sans-serif" font-size="25" font-weight="400" fill="#BFD3F5">
     Deploy from VS Code, Cursor and Windsurf
   </text>
 
   <!-- Feature chips -->
-  <g font-family="'DejaVu Sans', 'Segoe UI', sans-serif" font-size="20" font-weight="600">
+  <g font-family="'DejaVu Sans', 'Segoe UI', sans-serif" font-size="18" font-weight="600">
     <g>
-      <rect x="96" y="404" width="184" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.2" />
-      <text x="188" y="435" fill="#FFFFFF" text-anchor="middle">Device-flow sign-in</text>
+      <rect x="96" y="402" width="216" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.2" />
+      <text x="204" y="433" fill="#FFFFFF" text-anchor="middle">Device-flow sign-in</text>
     </g>
     <g>
-      <rect x="296" y="404" width="168" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.2" />
-      <text x="380" y="435" fill="#FFFFFF" text-anchor="middle">One-click deploy</text>
+      <rect x="330" y="402" width="190" height="48" rx="24" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.2" />
+      <text x="425" y="433" fill="#FFFFFF" text-anchor="middle">One-click deploy</text>
     </g>
     <g>
-      <rect x="480" y="404" width="176" height="48" rx="24" fill="#FACC15" fill-opacity="0.14" stroke="#FACC15" stroke-opacity="0.45" />
-      <text x="568" y="435" fill="#FDE68A" text-anchor="middle">Live build logs</text>
+      <rect x="538" y="402" width="182" height="48" rx="24" fill="#FACC15" fill-opacity="0.14" stroke="#FACC15" stroke-opacity="0.45" />
+      <text x="629" y="433" fill="#FDE68A" text-anchor="middle">Live build logs</text>
     </g>
   </g>
 
