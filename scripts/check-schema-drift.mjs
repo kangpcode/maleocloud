@@ -31,9 +31,10 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
  */
 const ALLOWED = [
   {
-    table: 'hosting_databases',
-    columns: ['connection_enc'],
-    reason: 'The control plane keeps the SQLite file path in `connection_enc`; PostgreSQL instances are addressed through maleod credentials stored elsewhere.',
+    table: 'billing_payment_transactions',
+    // `columns: '*'` allows the whole table; an array allows individual columns.
+    columns: '*',
+    reason: 'Settlement ledger for provider payouts. The control plane records each transaction on billing_invoices until the ledger writer ships, so the runtime has no SQLite counterpart yet.',
   },
 ]
 
@@ -207,7 +208,11 @@ function readMigrations(directory) {
 }
 
 function allowedReason(table, column) {
-  const entry = ALLOWED.find((candidate) => candidate.table === table && candidate.columns.includes(column))
+  const entry = ALLOWED.find(
+    (candidate) =>
+      candidate.table === table &&
+      (candidate.columns === '*' || (Array.isArray(candidate.columns) && candidate.columns.includes(column))),
+  )
   return entry?.reason ?? null
 }
 
@@ -224,11 +229,23 @@ function compare(sqlite, postgres) {
     const remote = postgres.tables.get(table)
 
     if (!local) {
-      findings.push({ kind: 'table', table, side: 'postgres', detail: 'table exists only in the PostgreSQL DDL' })
+      findings.push({
+        kind: 'table',
+        table,
+        side: 'postgres',
+        detail: 'table exists only in the PostgreSQL DDL',
+        allowed: allowedReason(table, null),
+      })
       continue
     }
     if (!remote) {
-      findings.push({ kind: 'table', table, side: 'sqlite', detail: 'table exists only in the SQLite migrations' })
+      findings.push({
+        kind: 'table',
+        table,
+        side: 'sqlite',
+        detail: 'table exists only in the SQLite migrations',
+        allowed: allowedReason(table, null),
+      })
       continue
     }
 

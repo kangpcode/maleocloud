@@ -13,6 +13,7 @@ import { storeTree, treeDir, writeBuildLog } from '../lib/artifacts.ts'
 import { writeGungnirfile } from '../lib/gungnirfile.ts'
 import { starterByCode, STARTERS } from '../lib/starters.ts'
 import { orgUsage, planForOrg, projectForOrg, type ProjectRow } from './projects.routes.ts'
+import { effectiveServerIp } from '../lib/public-ip.ts'
 
 /* -------------------------------------------------------------------------- */
 /* Runtime catalog                                                            */
@@ -353,6 +354,8 @@ export function registerPlatformRoutes(app: FastifyInstance): void {
         )
       : []
 
+    const ip = await effectiveServerIp()
+
     return {
       routes,
       zones,
@@ -363,6 +366,11 @@ export function registerPlatformRoutes(app: FastifyInstance): void {
       gives: {
         acme: 'HTTP-01 challenge is served by Gungnir on port 80 before redirect',
         nameservers: ['ns1.maleocloud.id', 'ns2.maleocloud.id'],
+        serverIp: ip.ip,
+        serverIpSource: ip.source,
+        instructions: ip.ip
+          ? `Create an A record at your DNS provider: Name @ (or "www"), Value ${ip.ip}, TTL 3600. For a subdomain use its name with the same value.`
+          : 'Server IP is not configured yet. Ask the platform administrator to set it in Platform Settings, or add MALEO_SERVER_IP.',
       },
     }
   })

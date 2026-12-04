@@ -647,3 +647,4 @@ CREATE TABLE IF NOT EXISTS identity.platform_settings (
 );
 INSERT INTO identity.platform_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 ALTER TABLE identity.platform_settings ADD COLUMN IF NOT EXISTS project_domain TEXT NOT NULL DEFAULT 'maleo.app';
+ALTER TABLE identity.platform_settings ADD COLUMN IF NOT EXISTS server_ip TEXT NOT NULL DEFAULT '';
