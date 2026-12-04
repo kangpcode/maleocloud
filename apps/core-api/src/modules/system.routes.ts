@@ -15,6 +15,7 @@ import { env, isProduction } from '../env.ts'
 import { PLATFORM, FRAMEWORK_LABELS, SUPPORTED_FRAMEWORKS, platformSettingsSchema } from '@maleo/shared-types'
 import { getSettings, updateSettings } from '../lib/settings.ts'
 import { maleodStatus } from '../lib/maleod.ts'
+import { gungnirVersion, GUNGNIR_VERSION } from '../lib/gungnir-version.ts'
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -74,6 +75,7 @@ export function registerSystemRoutes(app: FastifyInstance): void {
   app.get('/healthz', async () => {
     const dbOk = Boolean(one('SELECT 1 AS ok'))
     const maleod = await maleodStatus()
+    const gungnir = await gungnirVersion()
     return {
       status: dbOk ? 'ok' : 'degraded',
       service: PLATFORM.name,
@@ -83,10 +85,11 @@ export function registerSystemRoutes(app: FastifyInstance): void {
         database: dbOk,
         artifactRoot: existsSync(artifactRoot),
         maleod: maleod.connected,
-        gungnir: false,
+        gungnir: gungnir.upToDate,
         duitku: duitkuStatus().enabled,
       },
       maleod,
+      gungnir,
       uptimeSec: Math.round(process.uptime()),
       timestamp: nowIso(),
     }
@@ -112,11 +115,17 @@ export function registerSystemRoutes(app: FastifyInstance): void {
       objectStorage: { driver: 'content-addressed-fs' },
     },
     fingerprints: {
-      server: 'Gungnir/0.9 (MaleoCloud)',
+      server: `Gungnir/${GUNGNIR_VERSION} (MaleoCloud)`,
       poweredBy: 'MaleoCloud',
       region: env.MALEO_REGION,
     },
   }))
+
+  app.get('/api/v1/system/gungnir/version', async (request) => {
+    const context = authenticate(request)
+    requirePermission(context, 'gungnir:read')
+    return gungnirVersion()
+  })
 
   app.get('/api/v1/observability/metrics', async (request) => {
     const context = authenticate(request)

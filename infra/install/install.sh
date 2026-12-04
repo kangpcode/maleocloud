@@ -10,7 +10,9 @@
 set -Eeuo pipefail
 
 MALEO_VERSION="${MALEO_VERSION:-0.2.0}"
+MALEO_GUNGNIR_VERSION="${MALEO_GUNGNIR_VERSION:-0.3.0}"
 MALEO_RELEASE="${MALEO_RELEASE:-https://github.com/kangpcode/maleocloud/releases/download/v${MALEO_VERSION}}"
+GUNGNIR_RELEASE="${GUNGNIR_RELEASE:-https://github.com/kangpcode/gungnir/releases/download/v${MALEO_GUNGNIR_VERSION}}"
 MALEO_REGION="${MALEO_REGION:-$(cat /etc/maleocloud/region 2>/dev/null || echo id-bdg-1)}"
 MALEO_DOMAIN="${MALEO_DOMAIN:-maleocloud.id}"
 MALEO_PANEL_DOMAIN="${MALEO_PANEL_DOMAIN:-panel.${MALEO_DOMAIN}}"
@@ -79,10 +81,16 @@ if ! command -v node >/dev/null 2>&1 || [[ "$(node -p 'process.versions.node.spl
 fi
 node --version
 
-log "installing Gungnir, maleod and maleo CLI"
+log "installing Gungnir ${MALEO_GUNGNIR_VERSION}, maleod and maleo CLI"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-for binary in gungnir maleod maleo; do
+# Gungnir comes from its own release (kangpcode/gungnir); maleod/maleo from MaleoCloud.
+if curl -fsSL "$GUNGNIR_RELEASE/gungnir-linux-${ARCH}" -o "$tmp/gungnir"; then
+  install -m 0755 "$tmp/gungnir" /usr/local/bin/gungnir
+else
+  warn "could not download Gungnir ${MALEO_GUNGNIR_VERSION}; build it from https://github.com/kangpcode/gungnir"
+fi
+for binary in maleod maleo; do
   curl -fsSL "$MALEO_RELEASE/${binary}-linux-${ARCH}" -o "$tmp/$binary"
   install -m 0755 "$tmp/$binary" "/usr/local/bin/$binary"
 done
