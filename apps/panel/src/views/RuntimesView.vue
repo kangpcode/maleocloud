@@ -148,6 +148,9 @@ useRefresh(load)
       <span>
         maleod is not reachable on this host (<span class="mono">{{ data.maleod.socket }}</span>). Configuration is stored
         and audited; units start only after the daemon is attached to a runtime node.
+        <span class="mono small" style="display: block; margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: rgba(11,94,215,0.08)">
+          sudo bash infra/install/connect-maleod.sh
+        </span>
       </span>
     </p>
 

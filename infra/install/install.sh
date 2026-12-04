@@ -279,7 +279,8 @@ Notes
   - cgroup v2 must be mounted (/sys/fs/cgroup/cgroup.controllers). maleod refuses
     to start with --require-cgroups otherwise; systemd nodes have it by default.
   - maleod is required for container builds, PHP-FPM and cgroup quotas; without it
-    Gungnir routing, static artifacts and deployments still work.
+    Gungnir routing, static artifacts and deployments still work. Connect it with:
+      sudo bash infra/install/connect-maleod.sh   (builds + runs maleod on this node)
   - This installer does not configure the VS Code extension or the CLI release
     signing keys; both are published separately from the GitHub release.
 SUMMARY

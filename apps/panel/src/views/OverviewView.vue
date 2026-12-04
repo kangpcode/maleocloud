@@ -229,6 +229,9 @@ useRefresh(load)
       <div>
         <strong>Runtime daemon offline.</strong> Gungnir routing, deployments and static artifacts are live; container
         builds, PHP-FPM workers and cgroup quotas need <span class="mono">maleod</span> connected on this node.
+        <div class="mono small" style="margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(11,94,215,0.08)">
+          sudo bash infra/install/connect-maleod.sh
+        </div>
       </div>
     </div>
 

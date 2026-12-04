@@ -648,3 +648,5 @@ CREATE TABLE IF NOT EXISTS identity.platform_settings (
 INSERT INTO identity.platform_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 ALTER TABLE identity.platform_settings ADD COLUMN IF NOT EXISTS project_domain TEXT NOT NULL DEFAULT 'maleo.app';
 ALTER TABLE identity.platform_settings ADD COLUMN IF NOT EXISTS server_ip TEXT NOT NULL DEFAULT '';
+ALTER TABLE hosting.projects ADD COLUMN IF NOT EXISTS desired_state TEXT NOT NULL DEFAULT 'stopped';
+ALTER TABLE hosting.projects ADD COLUMN IF NOT EXISTS always_on INTEGER NOT NULL DEFAULT 0;

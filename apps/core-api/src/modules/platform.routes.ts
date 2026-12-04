@@ -14,6 +14,7 @@ import { writeGungnirfile } from '../lib/gungnirfile.ts'
 import { starterByCode, STARTERS } from '../lib/starters.ts'
 import { orgUsage, planForOrg, projectForOrg, type ProjectRow } from './projects.routes.ts'
 import { effectiveServerIp } from '../lib/public-ip.ts'
+import { maleodStatus, maleodCall } from '../lib/maleod.ts'
 
 /* -------------------------------------------------------------------------- */
 /* Runtime catalog                                                            */
@@ -264,6 +265,83 @@ export function registerPlatformRoutes(app: FastifyInstance): void {
         : 'Configuration stored. The unit starts when maleod is reachable — this control-plane host has no daemon attached.',
       project: { id: project.id, name: project.name },
     }
+  })
+
+  /* ---------------------------------------------------------------------- */
+  /* 24/7 runtime control — start / stop / restart (desired state)          */
+  /* ---------------------------------------------------------------------- */
+
+  app.get('/api/v1/projects/:projectId/runtime/status', async (request) => {
+    const context = authenticate(request)
+    requirePermission(context, 'runtime:read')
+    const { projectId } = request.params as { projectId: string }
+    const orgId = requireOrg(context)
+    projectForOrg(projectId, orgId)
+    const daemon = await maleodStatus()
+    let unit: unknown = null
+    if (daemon.connected) {
+      try {
+        const list = (await maleodCall<{ unit: string }[]>('unit.list')) ?? []
+        unit = list.find((entry) => entry.unit === projectId) ?? null
+      } catch {
+        /* ignore */
+      }
+    }
+    return { daemon, unit, desiredState: projectForOrg(projectId, orgId).desired_state, alwaysOn: Boolean(projectForOrg(projectId, orgId).always_on) }
+  })
+
+  app.post('/api/v1/projects/:projectId/runtime/:action', async (request, reply) => {
+    const context = authenticate(request)
+    assertCsrf(request, context)
+    requirePermission(context, 'runtime:write')
+    const { projectId, action } = request.params as { projectId: string; action: string }
+    if (!['start', 'stop', 'restart'].includes(action)) throw notFound('Action')
+    const orgId = requireOrg(context)
+    const project = projectForOrg(projectId, orgId)
+    const daemon = await maleodStatus()
+
+    const desired = action === 'stop' ? 'stopped' : 'running'
+    run('UPDATE hosting_projects SET desired_state = ?, updated_at = ? WHERE id = ?', desired, nowIso(), projectId)
+
+    let applied = false
+    let detail = ''
+    if (daemon.connected) {
+      try {
+        if (action === 'stop' || action === 'restart') {
+          await maleodCall('unit.stop', { unit: projectId })
+        }
+        if (action === 'start' || action === 'restart') {
+          const runtime = one<{ start_command: string | null }>('SELECT start_command FROM hosting_runtime_configs WHERE project_id = ?', projectId)
+          await maleodCall('unit.start', {
+            unit: projectId,
+            command: runtime?.start_command ?? 'npm start',
+            args: [],
+            port: 3000,
+            env: [],
+            workdir: `/var/lib/maleo/projects/${projectId}`,
+          })
+        }
+        applied = true
+        detail = 'maleod applied the action.'
+      } catch (error) {
+        detail = `queued: ${error instanceof Error ? error.message : 'maleod error'}`
+      }
+    } else {
+      detail = 'queued: maleod offline; applied when the daemon connects.'
+    }
+
+    audit({
+      actorId: context.user.id,
+      actorEmail: context.user.email,
+      action: `runtime.${action}`,
+      targetType: 'project',
+      targetId: projectId,
+      meta: { applied, desiredState: desired },
+      ip: request.ip,
+    })
+    emit('hosting.runtime.action', { projectId, action, applied, desiredState: desired })
+    reply.status(202)
+    return { ok: true, applied, desiredState: desired, alwaysOn: Boolean(project.always_on), detail, daemon }
   })
 
   /* ---------------------------------------------------------------------- */

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# ===========================================================================
+# Connect the maleod host daemon on THIS node.
+#
+#   sudo bash infra/install/connect-maleod.sh
+#
+# Builds maleod (Rust), installs it to /usr/local/bin and runs it in the
+# foreground on /run/maleocloud/maleod.sock. Once it is up, the control plane
+# detects it automatically (banner flips to "connected") and container builds,
+# PHP-FPM workers and cgroup quotas become available.
+#
+# Requirements: root, Rust toolchain (rustup), cgroup v2 mounted.
+# ===========================================================================
+set -Eeuo pipefail
+
+SOCKET="${MALEO_SOCKET:-/run/maleocloud/maleod.sock}"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+log()  { printf '\033[1;34m[maleo]\033[0m %s\n' "$*"; }
+die()  { printf '\033[1;31m[maleo]\033[0m %s\n' "$*" >&2; exit 1; }
+
+[[ $EUID -eq 0 ]] || die "run as root: sudo bash $0"
+command -v cargo >/dev/null 2>&1 || die "Rust/cargo missing. Install: curl -sSf https://sh.rustup.rs | sh"
+[[ -r /sys/fs/cgroup/cgroup.controllers ]] || die "cgroup v2 required (/sys/fs/cgroup/cgroup.controllers)"
+
+log "building maleod (release) from $REPO"
+cd "$REPO"
+cargo build --release -p maleod
+
+log "installing /usr/local/bin/maleod"
+install -m 0755 target/release/maleod /usr/local/bin/maleod
+install -d -m 0750 /run/maleocloud
+
+log "starting maleod on $SOCKET (Ctrl+C to stop)"
+exec /usr/local/bin/maleod --socket "$SOCKET" --require-cgroups
