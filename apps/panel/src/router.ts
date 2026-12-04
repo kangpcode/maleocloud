@@ -37,6 +37,48 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Files', subtitle: 'Project file store' },
   },
   {
+    path: '/runtimes',
+    name: 'runtimes',
+    component: () => import('./views/RuntimesView.vue'),
+    meta: { title: 'Runtimes & Languages', subtitle: 'Language versions, workers and process profiles', permission: 'runtime:read' },
+  },
+  {
+    path: '/databases',
+    name: 'databases',
+    component: () => import('./views/DatabasesView.vue'),
+    meta: { title: 'Databases', subtitle: 'Managed instances and the read-only query browser', permission: 'database:read' },
+  },
+  {
+    path: '/domains',
+    name: 'domains',
+    component: () => import('./views/DomainsView.vue'),
+    meta: { title: 'Domains & DNS', subtitle: 'Hostnames, authoritative zones and certificates', permission: 'domain:read' },
+  },
+  {
+    path: '/cron',
+    name: 'cron',
+    component: () => import('./views/CronView.vue'),
+    meta: { title: 'Cron & Automations', subtitle: 'Scheduled project commands', permission: 'runtime:read' },
+  },
+  {
+    path: '/email',
+    name: 'email',
+    component: () => import('./views/EmailView.vue'),
+    meta: { title: 'Email Services', subtitle: 'Mail domains, DKIM and forwarders', permission: 'domain:read' },
+  },
+  {
+    path: '/marketplace',
+    name: 'marketplace',
+    component: () => import('./views/MarketplaceView.vue'),
+    meta: { title: 'Marketplace', subtitle: 'One-click RuFast, Papastro and polyglot starters', permission: 'project:read' },
+  },
+  {
+    path: '/terminal',
+    name: 'terminal',
+    component: () => import('./views/TerminalView.vue'),
+    meta: { title: 'Terminal', subtitle: 'Read-only artifact console for the active deployment', permission: 'runtime:read' },
+  },
+  {
     path: '/gungnir',
     name: 'gungnir',
     component: () => import('./views/GungnirView.vue'),
