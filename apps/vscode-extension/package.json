@@ -109,7 +109,7 @@
     "watch": "tsc -p tsconfig.json --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "vscode:prepublish": "npm run compile",
-    "package": "vsce package --no-dependencies --out ../../.maleo/maleocloud-vscode.vsix",
+    "package": "vsce package --no-dependencies --allow-missing-repository --out ../../.maleo/maleocloud-vscode.vsix",
     "publish:marketplace": "vsce publish --no-dependencies",
     "publish:openvsx": "ovsx publish ../../.maleo/maleocloud-vscode.vsix"
   },
