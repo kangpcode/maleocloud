@@ -55,7 +55,7 @@ the inline history action rolls production back to it.
 
 ```bash
 npm install
-npm run compile -w @maleo/vscode-extension
+npm run compile:extension
 ```
 
 The compiled entry point is `dist/extension.js` (gitignored). Marketing and publishing

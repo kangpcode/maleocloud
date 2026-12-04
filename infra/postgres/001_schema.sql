@@ -407,6 +407,65 @@ CREATE TABLE IF NOT EXISTS hosting.backups (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Desired runtime for a project. maleod applies version, worker count and
+-- profile when it reconciles the unit; the control plane only records intent.
+CREATE TABLE IF NOT EXISTS hosting.runtime_configs (
+  project_id TEXT PRIMARY KEY REFERENCES hosting.projects(id) ON DELETE CASCADE,
+  language TEXT NOT NULL,
+  version TEXT NOT NULL,
+  worker_count INTEGER NOT NULL DEFAULT 1 CHECK (worker_count BETWEEN 1 AND 16),
+  profile TEXT NOT NULL DEFAULT 'production' CHECK (profile IN ('dev', 'production', 'high_concurrency')),
+  start_command TEXT,
+  health_path TEXT NOT NULL DEFAULT '/healthz',
+  updated_by TEXT REFERENCES identity.users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS hosting.mail_domains (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES hosting.projects(id) ON DELETE CASCADE,
+  domain TEXT NOT NULL UNIQUE,
+  dkim_selector TEXT NOT NULL DEFAULT 'maleo',
+  dkim_public TEXT NOT NULL,
+  dkim_private_enc TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending_dns' CHECK (status IN ('pending_dns', 'active', 'disabled')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS hosting.mailboxes (
+  id TEXT PRIMARY KEY,
+  mail_domain_id TEXT NOT NULL REFERENCES hosting.mail_domains(id) ON DELETE CASCADE,
+  local_part TEXT NOT NULL,
+  password_enc TEXT NOT NULL,
+  quota_mb INTEGER NOT NULL DEFAULT 1024 CHECK (quota_mb BETWEEN 128 AND 51200),
+  status TEXT NOT NULL DEFAULT 'pending_mta' CHECK (status IN ('pending_mta', 'active', 'suspended')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (mail_domain_id, local_part)
+);
+CREATE INDEX IF NOT EXISTS idx_mailboxes_domain ON hosting.mailboxes (mail_domain_id);
+
+CREATE TABLE IF NOT EXISTS hosting.mail_forwarders (
+  id TEXT PRIMARY KEY,
+  mail_domain_id TEXT NOT NULL REFERENCES hosting.mail_domains(id) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  destination TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (mail_domain_id, source)
+);
+
+-- Marketplace catalog. Rows describe starters the control plane can install;
+-- installing one creates a project, an artifact and a production deployment.
+CREATE TABLE IF NOT EXISTS hosting.starters (
+  code TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  framework TEXT NOT NULL,
+  tagline TEXT NOT NULL,
+  description TEXT NOT NULL,
+  category TEXT NOT NULL,
+  first_class BOOLEAN NOT NULL DEFAULT FALSE,
+  sort_order INTEGER NOT NULL DEFAULT 100
+);
+
 -- ---------------------------------------------------------------------------
 -- operations
 -- ---------------------------------------------------------------------------

@@ -189,7 +189,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
     let collected
     try {
-      collected = await collectDeploymentFiles(folder.uri)
+      collected = await collectDeploymentFiles(folder)
     } catch (error) {
       vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error))
       return
@@ -211,7 +211,7 @@ export function activate(context: vscode.ExtensionContext): void {
         try {
           const result = await (await api()).deploy(target.id, {
             environment,
-            message: `Deploy from VS Code (${folder.name})`,
+            message: `Deploy from VS Code (${vscode.workspace.asRelativePath(folder)})`,
             files: collected.files,
           })
           deployment = result.deployment
