@@ -124,10 +124,30 @@ function buildTree(list: ProjectFile[]): TreeNode {
   return root
 }
 const tree = computed(() => buildTree(files.value))
-const rootNodes = computed(() => [...tree.value.children.values()])
-function arr(map: Map<string, TreeNode>): TreeNode[] {
-  return [...map.values()]
+interface FlatNode {
+  node: TreeNode
+  depth: number
 }
+const visibleNodes = computed<FlatNode[]>(() => {
+  const term = query.value.trim().toLowerCase()
+  if (term) {
+    return files.value
+      .filter((file) => file.path.toLowerCase().includes(term))
+      .map((file) => ({
+        node: { name: file.path, path: file.path, children: new Map<string, TreeNode>(), file },
+        depth: 0,
+      }))
+  }
+  const out: FlatNode[] = []
+  const walk = (map: Map<string, TreeNode>, depth: number): void => {
+    for (const node of map.values()) {
+      out.push({ node, depth })
+      if (node.children.size && expanded.value.has(node.path)) walk(node.children, depth + 1)
+    }
+  }
+  walk(tree.value.children, 0)
+  return out
+})
 const filteredArtifact = computed(() => {
   const term = query.value.trim().toLowerCase()
   const list = artifact.value?.files ?? []
@@ -354,51 +374,29 @@ useRefresh(load)
         <div class="fm__scroll">
           <div v-if="loading" class="fm__hint">Loading…</div>
           <template v-else>
-            <div v-for="node in rootNodes" :key="node.path">
+            <div v-for="row in visibleNodes" :key="row.node.path">
               <button
-                v-if="node.children.size"
+                v-if="row.node.children.size"
                 class="fm__row fm__folder"
-                :class="{ open: expanded.has(node.path) }"
-                @click="toggle(node.path)"
+                :class="{ open: expanded.has(row.node.path) }"
+                :style="{ paddingLeft: 8 + row.depth * 14 + 'px' }"
+                @click="toggle(row.node.path)"
               >
                 <ChevronRight :size="13" class="fm__caret" />
-                <Folder v-if="!expanded.has(node.path)" :size="14" />
+                <Folder v-if="!expanded.has(row.node.path)" :size="14" />
                 <FolderOpen v-else :size="14" />
-                <span class="fm__name">{{ node.name }}</span>
+                <span class="fm__name">{{ row.node.name }}</span>
               </button>
               <button
                 v-else
                 class="fm__row fm__file"
-                :class="{ active: openFile?.id === node.file?.id }"
-                @click="node.file && open(node.file)"
+                :class="{ active: openFile?.id === row.node.file?.id }"
+                :style="{ paddingLeft: 8 + row.depth * 14 + 'px' }"
+                @click="row.node.file && open(row.node.file)"
               >
                 <FileText :size="14" />
-                <span class="fm__name">{{ node.name }}</span>
+                <span class="fm__name">{{ row.node.name }}</span>
               </button>
-              <div v-if="node.children.size && expanded.has(node.path)" class="fm__indent">
-                <template v-for="child in arr(node.children)" :key="child.path">
-                  <button
-                    v-if="child.children.size"
-                    class="fm__row fm__folder"
-                    :class="{ open: expanded.has(child.path) }"
-                    @click="toggle(child.path)"
-                  >
-                    <ChevronRight :size="13" class="fm__caret" />
-                    <Folder v-if="!expanded.has(child.path)" :size="14" />
-                    <FolderOpen v-else :size="14" />
-                    <span class="fm__name">{{ child.name }}</span>
-                  </button>
-                  <button
-                    v-else
-                    class="fm__row fm__file"
-                    :class="{ active: openFile?.id === child.file?.id }"
-                    @click="child.file && open(child.file)"
-                  >
-                    <FileText :size="14" />
-                    <span class="fm__name">{{ child.name }}</span>
-                  </button>
-                </template>
-              </div>
             </div>
             <MEmpty v-if="!files.length" compact title="No files" description="Create or upload a file." />
           </template>
